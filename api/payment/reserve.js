@@ -8,7 +8,7 @@ const RESERVATION_MINUTES = {
 };
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
+  if (!['POST', 'DELETE'].includes(req.method)) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
@@ -23,6 +23,76 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Supabase server configuration missing' });
   }
 
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+
+  if (req.method === 'DELETE') {
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser(token);
+      if (authError || !authData?.user?.email) {
+        return res.status(401).json({ error: 'Invalid session' });
+      }
+
+      const { data: dbUser, error: userError } = await supabase
+        .from('t_usuario')
+        .select('id_usuario')
+        .ilike('dc_email', authData.user.email)
+        .maybeSingle();
+      if (userError) throw userError;
+      if (!dbUser) return res.status(403).json({ error: 'User not found' });
+
+      const numericRentalId = req.body?.rentalId ? Number(req.body.rentalId) : null;
+      const numericLockerId = req.body?.lockerId ? Number(req.body.lockerId) : null;
+
+      let query = supabase
+        .from('t_locacao')
+        .select('id_locacao, id_armario')
+        .eq('id_usuario', dbUser.id_usuario)
+        .eq('id_status', 5);
+
+      if (numericRentalId) {
+        query = query.eq('id_locacao', numericRentalId);
+      } else if (numericLockerId) {
+        query = query.eq('id_armario', numericLockerId);
+      } else {
+        return res.status(400).json({ error: 'rentalId or lockerId is required' });
+      }
+
+      const { data: pendingRentals, error: findErr } = await query;
+      if (findErr) throw findErr;
+
+      for (const r of pendingRentals || []) {
+        await supabase
+          .from('t_locacao')
+          .update({ id_status: 3, dt_expiracao_reserva: null })
+          .eq('id_locacao', r.id_locacao)
+          .eq('id_status', 5);
+
+        const { data: activeQueue } = await supabase
+          .from('t_fila_espera')
+          .select('id_fila')
+          .eq('id_armario', r.id_armario)
+          .eq('id_status', 2)
+          .limit(1)
+          .maybeSingle();
+
+        if (!activeQueue) {
+          await supabase
+            .from('t_armario')
+            .update({ id_status: 1 })
+            .eq('id_armario', r.id_armario)
+            .eq('id_status', 5);
+        }
+      }
+
+      return res.status(200).json({ released: (pendingRentals || []).length });
+    } catch (error) {
+      console.error('Error releasing reservation:', error);
+      return res.status(500).json({ error: 'Failed to release reservation' });
+    }
+  }
+
   const { lockerId, typeId, previousRentalId, paymentMethod, couponId, discountAmount } = req.body || {};
   const numericLockerId = Number(lockerId);
   const numericTypeId = Number(typeId);
@@ -33,10 +103,6 @@ export default async function handler(req, res) {
   if (!Number.isInteger(numericLockerId) || ![1, 2, 3, 4].includes(numericTypeId)) {
     return res.status(400).json({ error: 'Invalid reservation data' });
   }
-
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
 
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);

@@ -325,7 +325,18 @@ const PixPayment = ({ user }) => {
                                     } else {
                                         calculatedPrice = sizeKey === 'Pq' ? configData.vl_pequeno_anual : configData.vl_grande_anual;
                                     }
+
+                                    const posLabelUpper = String(locker.nm_posicao || '').toUpperCase();
+                                    const isEcon = posLabelUpper.includes('BAIXO');
+                                    if (isEcon) {
+                                        const pct = Number(configData.pc_desconto_posicao_baixa) || 25;
+                                        calculatedPrice = Math.round(Number(calculatedPrice) * (1 - pct / 100));
+                                    }
                                 }
+
+                                const recoveredBasePrice = calculatedPrice;
+                                const appliedDiscount = Number(rental.vl_desconto_aplicado) || 0;
+                                const finalRecoveredPrice = Math.max(0, Math.round((recoveredBasePrice - appliedDiscount) * 100) / 100);
                                 
                                 const isRen = rental.dc_correlation_id?.startsWith('REN_') || false;
                                 setIsRenewal(isRen);
@@ -335,10 +346,12 @@ const PixPayment = ({ user }) => {
                                     size: locker.nm_tamanho,
                                     plan: isMon ? 'mensal' : isQtr ? 'trimestral' : isAnn ? 'anual' : 'semestral',
                                     floor: locker.nm_local,
+                                    position: locker.nm_posicao,
                                     dbId: locker.id_armario,
                                     isRenewal: isRen
                                 });
-                                setPrice(calculatedPrice);
+                                setBasePrice(recoveredBasePrice);
+                                setPrice(finalRecoveredPrice);
                             }
                         }
                     }
@@ -674,13 +687,34 @@ const PixPayment = ({ user }) => {
         }
     };
 
-    const handleBack = () => {
+    const releasePendingReservation = async () => {
+        if (isExchange || isUpgrade || !selectedLocker?.dbId) return;
+        try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) return;
+
+            await fetch('/api/payment/reserve', {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${accessToken}`
+                },
+                body: JSON.stringify({ lockerId: selectedLocker.dbId })
+            });
+        } catch (err) {
+            console.warn('[Reserve Release]', err);
+        }
+    };
+
+    const handleBack = async () => {
         if (status === 'pending' || status === 'generating' || status === 'error' || status === 'in_person_pending') {
             hasGenerated.current = false;
             setPaymentMethod(null);
             setStatus('selecting');
             setErrorMsg('');
         } else {
+            await releasePendingReservation();
             if (urlCorrelationID || urlPaymentStatus) {
                 navigate('/dashboard/lockers');
             } else {

@@ -20,7 +20,7 @@ import {
     ShieldOff,
     Percent
 } from 'lucide-react';
-import { dbService } from '../services/supabaseClient';
+import { supabase, dbService } from '../services/supabaseClient';
 import CustomSelect from '../components/CustomSelect';
 import LockerGuideModal from '../components/LockerGuideModal';
 import LockerPromoBanner from '../components/LockerPromoBanner';
@@ -265,11 +265,22 @@ const UserLockerSelection = ({ user }) => {
     }, [lockers, filters.floorId, filters.sizeId, filters.onlyEconomic, searchTerm, lookups, exchangeSize, exchangeFor]);
 
     const openLockerDetails = useCallback(async (locker) => {
-        // If locker is reserved, check if it's for this user
+        // If locker is reserved, check if it's for this user (waiting list OR active payment reservation)
         if (locker.status === 'reservado' && user) {
-            const { data } = await dbService.waitingList.getStatus(locker.dbId, user.id_usuario);
-            // If user is the one who has the reservation (status 2 in queue)
-            if (data && data.id_status === 2) {
+            const [{ data: waitData }, { data: ownReservation }] = await Promise.all([
+                dbService.waitingList.getStatus(locker.dbId, user.id_usuario),
+                supabase
+                    .from('t_locacao')
+                    .select('id_locacao')
+                    .eq('id_armario', locker.dbId)
+                    .eq('id_usuario', user.id_usuario)
+                    .eq('id_status', 5)
+                    .gt('dt_expiracao_reserva', new Date().toISOString())
+                    .limit(1)
+                    .maybeSingle()
+            ]);
+
+            if ((waitData && waitData.id_status === 2) || ownReservation) {
                 setSelectedLocker(locker);
                 setIsPanelOpen(true);
                 return;
@@ -666,7 +677,7 @@ const UserLockerSelection = ({ user }) => {
                         <p className="status-modal-message">
                             {statusModal.isMine && 'Este é o seu armário atual. Você pode gerenciá-lo através da aba Meus Armários.'}
                             {!statusModal.isMine && statusModal.status === 'ocupado' && 'Esta unidade já está ocupada por outro aluno para o período selecionado.'}
-                            {!statusModal.isMine && statusModal.status === 'reservado' && 'Esta unidade está reservada para uma pessoa na fila de espera.'}
+                            {!statusModal.isMine && statusModal.status === 'reservado' && 'Esta unidade está reservada temporariamente para outro aluno (pagamento em andamento ou fila de espera).'}
                             {!statusModal.isMine && statusModal.status === 'vistoria' && 'Unidade em processo de vistoria. Estará disponível em breve.'}
                             {!statusModal.isMine && statusModal.status === 'manutencao' && 'Unidade em manutenção técnica no momento.'}
                             {!statusModal.isMine && statusModal.status === 'bloqueado' && 'Esta unidade está reservada para uso da CAMU.'}
