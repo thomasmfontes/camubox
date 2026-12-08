@@ -1,21 +1,47 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import MainLayout from './components/MainLayout';
-import LoginPage from './pages/LoginPage';
-import AdminHome from './pages/AdminHome';
-import LockerManagement from './pages/LockerManagement';
-import UserLockerSelection from './pages/UserLockerSelection';
-import DigitalContract from './pages/DigitalContract';
-import PixPayment from './pages/PixPayment';
-import LockerInspection from './pages/LockerInspection';
-import AdminSettings from './pages/AdminSettings';
-import AdminContracts from './pages/AdminContracts';
-import AdminPayments from './pages/AdminPayments';
-import AdminFees from './pages/AdminFees';
-import UserMyLockers from './pages/UserMyLockers';
-import SecuritySettings from './pages/SecuritySettings';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-import TermsOfService from './pages/TermsOfService';
+
+// Route-based Code Splitting (Lazy Loading)
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AdminHome = lazy(() => import('./pages/AdminHome'));
+const LockerManagement = lazy(() => import('./pages/LockerManagement'));
+const UserLockerSelection = lazy(() => import('./pages/UserLockerSelection'));
+const DigitalContract = lazy(() => import('./pages/DigitalContract'));
+const PixPayment = lazy(() => import('./pages/PixPayment'));
+const LockerInspection = lazy(() => import('./pages/LockerInspection'));
+const AdminSettings = lazy(() => import('./pages/AdminSettings'));
+const AdminContracts = lazy(() => import('./pages/AdminContracts'));
+const AdminPayments = lazy(() => import('./pages/AdminPayments'));
+const AdminFees = lazy(() => import('./pages/AdminFees'));
+const UserMyLockers = lazy(() => import('./pages/UserMyLockers'));
+const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const TermsOfService = lazy(() => import('./pages/TermsOfService'));
+
+// Route Guard para painéis administrativos
+const AdminRoute = ({ user, children }) => {
+  return user?.isAdmin ? children : <Navigate to="/dashboard/lockers" replace />;
+};
+
+const PageFallback = () => (
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', width: '100%' }}>
+    <div style={{
+      width: '180px',
+      height: '3px',
+      background: 'rgba(0, 61, 43, 0.15)',
+      borderRadius: '100px',
+      overflow: 'hidden'
+    }}>
+      <div style={{
+        height: '100%',
+        background: '#003d2b',
+        borderRadius: '100px',
+        animation: 'camubox-load 1.2s ease-in-out infinite'
+      }} />
+    </div>
+  </div>
+);
 import { supabase, dbService, authService } from './services/supabaseClient';
 import InstallPWA from './components/InstallPWA';
 import { requestFirebaseToken, setupForegroundListener } from './services/firebase';
@@ -293,6 +319,7 @@ function App() {
   return (
     <>
       <ScrollToTop />
+      <Suspense fallback={<PageFallback />}>
       <Routes location={location} key={location.pathname.split('/')[1] === 'dashboard' ? 'dashboard-root' : location.pathname}>
         <Route path="/" element={<LoginPage onLogin={handleLogin} />} />
         <Route path="/privacidade" element={<PrivacyPolicy />} />
@@ -316,6 +343,7 @@ function App() {
           }
         />
       </Routes>
+      </Suspense>
       <InstallPWA />
       <ReloadPrompt />
     </>
@@ -367,15 +395,16 @@ function DashboardLayout({ user, handleLogout, location, onStartImpersonate, onS
       onStopImpersonate={onStopImpersonate}
     >
       <div style={{ width: '100%', height: '100%', overflow: 'visible' }}>
+        <Suspense fallback={<PageFallback />}>
           <Routes location={location}>
             <Route path="/" element={user.isAdmin ? <AdminHome /> : <Navigate to="/dashboard/lockers" replace />} />
-            <Route path="/admin" element={<AdminHome />} />
-            <Route path="/admin/lockers" element={<LockerManagement />} />
-            <Route path="/admin/contracts" element={<AdminContracts user={user} onStartImpersonate={onStartImpersonate} />} />
-            <Route path="/admin/inspections" element={<LockerInspection />} />
-            <Route path="/admin/settings" element={<AdminSettings />} />
-            <Route path="/admin/payments" element={<AdminPayments />} />
-            <Route path="/admin/fees" element={<AdminFees />} />
+            <Route path="/admin" element={<AdminRoute user={user}><AdminHome /></AdminRoute>} />
+            <Route path="/admin/lockers" element={<AdminRoute user={user}><LockerManagement /></AdminRoute>} />
+            <Route path="/admin/contracts" element={<AdminRoute user={user}><AdminContracts user={user} onStartImpersonate={onStartImpersonate} /></AdminRoute>} />
+            <Route path="/admin/inspections" element={<AdminRoute user={user}><LockerInspection /></AdminRoute>} />
+            <Route path="/admin/settings" element={<AdminRoute user={user}><AdminSettings /></AdminRoute>} />
+            <Route path="/admin/payments" element={<AdminRoute user={user}><AdminPayments /></AdminRoute>} />
+            <Route path="/admin/fees" element={<AdminRoute user={user}><AdminFees /></AdminRoute>} />
             <Route path="/lockers" element={<UserLockerSelection user={user} />} />
             <Route path="/checkout/contract" element={<DigitalContract />} />
             <Route path="/checkout/payment" element={<PixPayment user={user} />} />
@@ -383,6 +412,7 @@ function DashboardLayout({ user, handleLogout, location, onStartImpersonate, onS
             <Route path="/security" element={<SecuritySettings />} />
             <Route path="*" element={<div>Página em construção...</div>} />
           </Routes>
+        </Suspense>
       </div>
 
       {showBiometricPrompt && (

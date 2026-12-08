@@ -23,7 +23,7 @@ import {
 import { FaUserSecret } from 'react-icons/fa';
 import { dbService } from '../services/supabaseClient';
 import CustomSelect from '../components/CustomSelect';
-import * as XLSX from 'xlsx';
+
 import './AdminContracts.css';
 
 const AdminContracts = ({ user, onStartImpersonate }) => {
@@ -217,7 +217,8 @@ const AdminContracts = ({ user, onStartImpersonate }) => {
         }
     };
 
-    const handleExport = () => {
+    const handleExport = async () => {
+        const XLSX = await import('xlsx');
         const rows = filteredRentals.map(r => ({
             'Armário': r.lockerNumber,
             'Andar': r.floor,

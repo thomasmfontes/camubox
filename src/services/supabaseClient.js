@@ -30,6 +30,12 @@ export const dbService = {
                         vl_pequeno_anual: 100,
                         vl_grande_semestral: 100,
                         vl_grande_anual: 150,
+                        vl_pequeno_mensal: 25,
+                        vl_pequeno_trimestral: 45,
+                        vl_grande_mensal: 35,
+                        vl_grande_trimestral: 65,
+                        pc_desconto_posicao_baixa: 25,
+                        is_planos_curtos_habilitados: true,
                         vl_taxa_troca: 20,
                         nr_dias_aviso_vencimento: 7,
                         is_exige_vistoria: true,
@@ -45,7 +51,16 @@ export const dbService = {
                     error: null
                 };
             }
-            return await supabase.from('t_configuracao').select('*').eq('id_configuracao', 1).single();
+            const res = await supabase.from('t_configuracao').select('*').eq('id_configuracao', 1).single();
+            if (res.data) {
+                res.data.pc_desconto_posicao_baixa = res.data.pc_desconto_posicao_baixa ?? 25;
+                res.data.vl_pequeno_mensal = res.data.vl_pequeno_mensal ?? 25;
+                res.data.vl_pequeno_trimestral = res.data.vl_pequeno_trimestral ?? 45;
+                res.data.vl_grande_mensal = res.data.vl_grande_mensal ?? 35;
+                res.data.vl_grande_trimestral = res.data.vl_grande_trimestral ?? 65;
+                res.data.is_planos_curtos_habilitados = res.data.is_planos_curtos_habilitados ?? true;
+            }
+            return res;
         },
         update: async (settingsData) => {
             if (isMockMode) {
@@ -180,12 +195,27 @@ export const dbService = {
                         vl_pequeno_anual: 90,
                         vl_grande_semestral: 80,
                         vl_grande_anual: 150,
+                        vl_pequeno_mensal: 25,
+                        vl_pequeno_trimestral: 45,
+                        vl_grande_mensal: 35,
+                        vl_grande_trimestral: 65,
+                        pc_desconto_posicao_baixa: 25,
+                        is_planos_curtos_habilitados: true,
                         nm_texto_contrato: 'Termos de uso padrão...'
                     },
                     error: null
                 };
             }
-            return await supabase.from('t_configuracao').select('*').single();
+            const res = await supabase.from('t_configuracao').select('*').single();
+            if (res.data) {
+                res.data.pc_desconto_posicao_baixa = res.data.pc_desconto_posicao_baixa ?? 25;
+                res.data.vl_pequeno_mensal = res.data.vl_pequeno_mensal ?? 25;
+                res.data.vl_pequeno_trimestral = res.data.vl_pequeno_trimestral ?? 45;
+                res.data.vl_grande_mensal = res.data.vl_grande_mensal ?? 35;
+                res.data.vl_grande_trimestral = res.data.vl_grande_trimestral ?? 65;
+                res.data.is_planos_curtos_habilitados = res.data.is_planos_curtos_habilitados ?? true;
+            }
+            return res;
         },
         updateConfig: async (updates) => {
             if (isMockMode) return { data: null, error: null };
@@ -419,9 +449,18 @@ export const dbService = {
             }
 
             try {
+                const { data: sessionData } = await supabase.auth.getSession();
+                const accessToken = sessionData?.session?.access_token;
+                if (!accessToken) {
+                    return { data: null, error: null };
+                }
+
                 const response = await fetch('/api/fcm/upsert-token', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    },
                     body: JSON.stringify({ email, token })
                 });
                 
@@ -593,7 +632,7 @@ export const dbService = {
                             if (diffDays > 300) return 'ANUAL';
                             if (diffDays > 120) return 'SEMESTRAL';
                         }
-                        return r.dc_tipo_contrato || (r.id_tipo === 1 ? 'SEMESTRAL' : r.id_tipo === 2 ? 'ANUAL' : 'GRATUIDADE');
+                        return r.dc_tipo_contrato || (r.id_tipo === 3 ? 'MENSAL' : r.id_tipo === 4 ? 'TRIMESTRAL' : r.id_tipo === 1 ? 'SEMESTRAL' : r.id_tipo === 2 ? 'ANUAL' : 'GRATUIDADE');
                     })().toUpperCase(),
                     dc_tamanho: (locker?.nm_tamanho || locker?.dc_tamanho || 'PEQUENO').toUpperCase(),
                     dc_status_pagamento: 'PAGO' // Mapping for AdminContracts logic
@@ -764,6 +803,7 @@ export const dbService = {
                     graceDeadline: graceEnd,
                     graceDaysLeft: Math.max(0, daysLeft),
                     expiredOn: termino.toLocaleDateString('pt-BR'),
+                    password: r.cd_senha || '',
                     previousContractId: r.id_locacao
                 };
             });
@@ -871,6 +911,142 @@ export const dbService = {
                 .select('*')
                 .eq('id_usuario', userId)
                 .in('id_status', [1, 2]); // 1: AGUARDANDO, 2: RESERVADO
+        }
+    },
+
+    // COUPONS
+    coupons: {
+        getAll: async () => {
+            if (isMockMode) {
+                return {
+                    data: [
+                        { id_cupom: 1, cd_codigo: 'CALOURO15', ds_descricao: 'Boas-vindas calouros', tp_desconto: 'PORCENTAGEM', vl_desconto: 15, dt_validade: null, nr_limite_usos: 50, nr_usos_atuais: 12, is_ativo: true, dt_criacao: new Date().toISOString() },
+                        { id_cupom: 2, cd_codigo: 'CAMUBOX10', ds_descricao: 'Desconto institucional', tp_desconto: 'VALOR_FIXO', vl_desconto: 10, dt_validade: null, nr_limite_usos: 100, nr_usos_atuais: 45, is_ativo: true, dt_criacao: new Date().toISOString() }
+                    ],
+                    error: null
+                };
+            }
+            return await supabase
+                .from('t_cupom')
+                .select('*')
+                .order('dt_criacao', { ascending: false });
+        },
+        create: async (couponData) => {
+            if (isMockMode) {
+                return { data: { id_cupom: Date.now(), ...couponData, nr_usos_atuais: 0 }, error: null };
+            }
+            return await supabase
+                .from('t_cupom')
+                .insert([couponData])
+                .select()
+                .single();
+        },
+        update: async (id, updates) => {
+            if (isMockMode) return { data: null, error: null };
+            return await supabase
+                .from('t_cupom')
+                .update(updates)
+                .eq('id_cupom', id);
+        },
+        delete: async (id) => {
+            if (isMockMode) return { data: null, error: null };
+            return await supabase
+                .from('t_cupom')
+                .delete()
+                .eq('id_cupom', id);
+        },
+        validate: async (code, currentPrice) => {
+            if (!code || !code.trim()) {
+                return { valid: false, message: 'Digite um código de cupom.' };
+            }
+            const cleanCode = code.trim().toUpperCase();
+
+            let coupon = null;
+            if (isMockMode) {
+                if (cleanCode === 'CALOURO15') {
+                    coupon = { id_cupom: 1, cd_codigo: 'CALOURO15', tp_desconto: 'PORCENTAGEM', vl_desconto: 15, is_ativo: true };
+                } else if (cleanCode === 'CAMUBOX10') {
+                    coupon = { id_cupom: 2, cd_codigo: 'CAMUBOX10', tp_desconto: 'VALOR_FIXO', vl_desconto: 10, is_ativo: true };
+                } else {
+                    return { valid: false, message: 'Cupom inválido ou não encontrado.' };
+                }
+            } else {
+                const { data, error } = await supabase
+                    .from('t_cupom')
+                    .select('*')
+                    .ilike('cd_codigo', cleanCode)
+                    .maybeSingle();
+
+                if (error || !data) {
+                    return { valid: false, message: 'Cupom não encontrado.' };
+                }
+                coupon = data;
+            }
+
+            if (!coupon.is_ativo) {
+                return { valid: false, message: 'Este cupom está desativado.' };
+            }
+
+            if (coupon.dt_validade) {
+                const expiry = new Date(coupon.dt_validade);
+                if (expiry < new Date()) {
+                    return { valid: false, message: 'Este cupom já expirou.' };
+                }
+            }
+
+            if (coupon.nr_limite_usos && coupon.nr_usos_atuais >= coupon.nr_limite_usos) {
+                return { valid: false, message: 'Este cupom atingiu o limite máximo de utilizações.' };
+            }
+
+            if (cleanCode === 'HOMOLOG1REAL') {
+                const targetPrice = 1.00;
+                const discountAmount = Math.round(Math.max(0, currentPrice - targetPrice) * 100) / 100;
+                const finalPrice = Math.max(0.01, targetPrice);
+                return {
+                    valid: true,
+                    coupon: {
+                        ...coupon,
+                        cd_codigo: 'HOMOLOG1REAL',
+                        tp_desconto: 'VALOR_FIXO',
+                        vl_desconto: discountAmount
+                    },
+                    discountAmount,
+                    finalPrice,
+                    message: 'Cupom de homologação aplicado! Total a pagar: R$ 1,00'
+                };
+            }
+
+            let discountAmount = 0;
+            if (coupon.tp_desconto === 'PORCENTAGEM') {
+                discountAmount = (currentPrice * Number(coupon.vl_desconto)) / 100;
+            } else if (coupon.tp_desconto === 'PRECO_FIXO') {
+                const targetPrice = Number(coupon.vl_desconto);
+                discountAmount = Math.max(0, currentPrice - targetPrice);
+            } else {
+                discountAmount = Math.min(currentPrice, Number(coupon.vl_desconto));
+            }
+
+            discountAmount = Math.round(discountAmount * 100) / 100;
+            const finalPrice = Math.max(0, currentPrice - discountAmount);
+
+            return {
+                valid: true,
+                coupon,
+                discountAmount,
+                finalPrice,
+                message: `Cupom aplicado! Desconto de ${coupon.tp_desconto === 'PORCENTAGEM' ? `${coupon.vl_desconto}%` : `R$ ${Number(coupon.vl_desconto).toFixed(2)}`}`
+            };
+        },
+        incrementUsage: async (id_cupom) => {
+            if (isMockMode || !id_cupom) return { error: null };
+            try {
+                const rpcRes = await supabase.rpc('increment_coupon_usage', { p_id_cupom: id_cupom });
+                if (!rpcRes.error) return rpcRes;
+            } catch {
+                // Ignore and fallback
+            }
+            const { data } = await supabase.from('t_cupom').select('nr_usos_atuais').eq('id_cupom', id_cupom).single();
+            return await supabase.from('t_cupom').update({ nr_usos_atuais: (data?.nr_usos_atuais || 0) + 1 }).eq('id_cupom', id_cupom);
         }
     }
 };

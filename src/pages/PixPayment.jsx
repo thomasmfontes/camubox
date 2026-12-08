@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { IoMdPricetag } from 'react-icons/io';
 import {
     QrCode,
     Copy,
     RefreshCcw,
+    Check,
     CheckCircle2,
     Clock,
     XCircle,
@@ -15,7 +15,11 @@ import {
     ChevronRight,
     AlertCircle,
     Barcode,
-    HandCoins
+    HandCoins,
+    Tag,
+    X,
+    Layers,
+    Calendar
 } from 'lucide-react';
 import { supabase, dbService } from '../services/supabaseClient';
 import './PixPayment.css';
@@ -54,25 +58,172 @@ const PixPayment = ({ user }) => {
         priceAnn: 0
     });
 
-    const isSemestral = (selectedLocker?.plan || '').toLowerCase() === 'semestral';
-    
+    const planType = (selectedLocker?.plan || '').toLowerCase();
+    const isMonthly = planType === 'mensal';
+    const isQuarterly = planType === 'trimestral';
+    const isSemestral = planType === 'semestral';
+    const isAnnual = planType === 'anual';
+
     const getInitialPrice = () => {
         if (!state) return 0;
         const isEx = state.type === 'exchange';
         const isUp = state.type === 'upgrade';
-        const isSem = (state.locker?.plan || '').toLowerCase() === 'semestral';
-        return isUp ? (state.upgradeInfo?.fee ?? 50) : (isEx ? (state.exchangeInfo?.fee ?? 20) : (isSem ? state.locker?.priceSem : state.locker?.priceAnn));
+        if (isUp) return state.upgradeInfo?.fee ?? 50;
+        if (isEx) return state.exchangeInfo?.fee ?? 20;
+        if (state.locker?.selectedPrice !== undefined) return state.locker.selectedPrice;
+        if (state.locker?.price !== undefined) return state.locker.price;
+        if (isMonthly) return state.locker?.priceMonth ?? 25;
+        if (isQuarterly) return state.locker?.priceQuarter ?? 45;
+        if (isAnnual) return state.locker?.priceAnn ?? 100;
+        return state.locker?.priceSem ?? 70;
     };
-    const [price, setPrice] = useState(getInitialPrice);
+
+    const initialPriceValue = getInitialPrice();
+    const [basePrice, setBasePrice] = useState(initialPriceValue);
+    const [price, setPrice] = useState(initialPriceValue);
+
+    // Coupon State
+    const [couponCode, setCouponCode] = useState('');
+    const [appliedCoupon, setAppliedCoupon] = useState(null); // { coupon, discountAmount, finalPrice, message }
+    const [couponError, setCouponError] = useState('');
+    const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+
+    // Pix Countdown Timer (30 minutes matching backend reservation)
+    const [pixTimeLeft, setPixTimeLeft] = useState(30 * 60);
+
+    useEffect(() => {
+        if (status !== 'pending' || paymentMethod !== 'pix') return;
+
+        setPixTimeLeft(30 * 60);
+        const timer = setInterval(() => {
+            setPixTimeLeft(prev => {
+                if (prev <= 1) {
+                    clearInterval(timer);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [status, paymentMethod]);
+
+    const formatPixTimer = (seconds) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    const handleApplyCoupon = async () => {
+        if (!couponCode.trim()) return;
+        setCouponError('');
+        setIsValidatingCoupon(true);
+        try {
+            const res = await dbService.coupons.validate(couponCode, basePrice);
+            if (!res.valid) {
+                setCouponError(res.message);
+                setAppliedCoupon(null);
+                setPrice(basePrice);
+            } else {
+                setAppliedCoupon(res);
+                setPrice(res.finalPrice);
+                setCouponError('');
+            }
+        } catch (err) {
+            setCouponError('Erro ao validar cupom. Tente novamente.');
+        } finally {
+            setIsValidatingCoupon(false);
+        }
+    };
+
+    const handleRemoveCoupon = () => {
+        setAppliedCoupon(null);
+        setCouponCode('');
+        setCouponError('');
+        setPrice(basePrice);
+    };
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentSemester = now.getMonth() < 6 ? 1 : 2;
+    const academicPeriod = isSemestral
+        ? `${currentYear}.${currentSemester}`
+        : currentSemester === 1
+            ? `${currentYear}.1 / ${currentYear}.2`
+            : `${currentYear}.2 / ${currentYear + 1}.1`;
+
+    const getContractTitle = () => {
+        if (isUpgrade) return 'Upgrade para Anual';
+        if (isExchange) return 'Taxa de Troca';
+        if (isRenewal) return `Renovação ${isMonthly ? 'Mensal' : isQuarterly ? 'Trimestral' : isAnnual ? 'Anual' : 'Semestral'}`;
+        if (isMonthly) return 'Mensal';
+        if (isQuarterly) return 'Trimestral';
+        if (isAnnual) return 'Anual';
+        return 'Semestral';
+    };
+
+    const durationLabel = selectedLocker?.durationLabel || (
+        isMonthly 
+            ? '30 dias de locação' 
+            : isQuarterly 
+                ? '90 dias de locação' 
+                : isAnnual 
+                    ? '12 meses de locação' 
+                    : isExchange 
+                        ? 'Troca de armário' 
+                        : isUpgrade 
+                            ? 'Migração Anual' 
+                            : '6 meses de locação'
+    );
+
+    const periodLabel = selectedLocker?.periodLabel || (
+        (!isExchange && (isSemestral || isAnnual)) 
+            ? (isSemestral ? `Semestre ${academicPeriod}` : `Ano letivo ${academicPeriod}`)
+            : null
+    );
+
+    const formatBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
+
+    const posLabel = (selectedLocker.position || '').toUpperCase();
+    const isEconomic = Boolean(
+        selectedLocker.isEconomic ||
+        posLabel.includes('BAIXO') ||
+        selectedLocker.id_posicao === 4
+    );
+
+    const discountPercent = Number(
+        selectedLocker.discountPercent ||
+        (isEconomic ? 25 : 0)
+    );
+
+    const rawOriginalPrice = (function() {
+        if (selectedLocker.originalPrice !== undefined && selectedLocker.originalPrice > basePrice) {
+            return selectedLocker.originalPrice;
+        }
+        if (basePrice && discountPercent > 0 && isEconomic && discountPercent < 100) {
+            return Math.round(basePrice / (1 - discountPercent / 100));
+        }
+        return basePrice;
+    })();
+
+    const hasEconomicDiscount = Boolean(isEconomic && (rawOriginalPrice > basePrice || discountPercent > 0));
+    const economicDiscountAmount = hasEconomicDiscount ? Math.max(0, rawOriginalPrice - basePrice) : 0;
 
     const rentalDetails = {
         id: selectedLocker.id,
-        contract: isUpgrade ? 'Upgrade para Anual' : (isExchange ? 'Taxa de Troca' : isRenewal ? `Renovação ${isSemestral ? 'Semestral' : 'Anual'}` : (isSemestral ? 'Semestral' : 'Anual')),
-        price: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)
+        contract: getContractTitle(),
+        price: formatBRL(price)
     };
 
     const [qrCodeData, setQrCodeData] = useState(null);
     const [inPersonPayment, setInPersonPayment] = useState(null);
+
+    // Increment coupon usage upon confirmed payment
+    useEffect(() => {
+        if (status === 'confirmed' && appliedCoupon?.coupon?.id_cupom) {
+            dbService.coupons.incrementUsage(appliedCoupon.coupon.id_cupom);
+        }
+    }, [status, appliedCoupon]);
 
     // Context Recovery Effect
     useEffect(() => {
@@ -160,6 +311,9 @@ const PixPayment = ({ user }) => {
                                 .maybeSingle();
                                 
                             if (locker) {
+                                const isMon = Number(rental.id_tipo) === 3;
+                                const isQtr = Number(rental.id_tipo) === 4;
+                                const isAnn = Number(rental.id_tipo) === 2;
                                 const isSem = Number(rental.id_tipo) === 1;
                                 
                                 const { data: configData } = await dbService.settings.get();
@@ -167,9 +321,15 @@ const PixPayment = ({ user }) => {
                                 const sizeKey = (locker.nm_tamanho || '').toLowerCase() === 'pequeno' ? 'Pq' : 'Gr';
                                 
                                 if (configData) {
-                                    calculatedPrice = isSem 
-                                        ? (sizeKey === 'Pq' ? configData.vl_pequeno_semestral : configData.vl_grande_semestral)
-                                        : (sizeKey === 'Pq' ? configData.vl_pequeno_anual : configData.vl_grande_anual);
+                                    if (isMon) {
+                                        calculatedPrice = sizeKey === 'Pq' ? (configData.vl_pequeno_mensal || 25) : (configData.vl_grande_mensal || 35);
+                                    } else if (isQtr) {
+                                        calculatedPrice = sizeKey === 'Pq' ? (configData.vl_pequeno_trimestral || 45) : (configData.vl_grande_trimestral || 65);
+                                    } else if (isSem) {
+                                        calculatedPrice = sizeKey === 'Pq' ? configData.vl_pequeno_semestral : configData.vl_grande_semestral;
+                                    } else {
+                                        calculatedPrice = sizeKey === 'Pq' ? configData.vl_pequeno_anual : configData.vl_grande_anual;
+                                    }
                                 }
                                 
                                 const isRen = rental.dc_correlation_id?.startsWith('REN_') || false;
@@ -178,7 +338,7 @@ const PixPayment = ({ user }) => {
                                 setSelectedLocker({
                                     id: String(locker.cd_armario).padStart(3, '0'),
                                     size: locker.nm_tamanho,
-                                    plan: isSem ? 'semestral' : 'anual',
+                                    plan: isMon ? 'mensal' : isQtr ? 'trimestral' : isAnn ? 'anual' : 'semestral',
                                     floor: locker.nm_local,
                                     dbId: locker.id_armario,
                                     isRenewal: isRen
@@ -237,16 +397,27 @@ const PixPayment = ({ user }) => {
                     },
                     body: JSON.stringify({
                         lockerId: selectedLocker.dbId,
-                        typeId: isSemestral ? 1 : 2,
+                        typeId: isMonthly ? 3 : isQuarterly ? 4 : isAnnual ? 2 : 1,
                         previousRentalId: isRenewal ? selectedLocker.previousContractId : null,
-                        paymentMethod: selectedPaymentMethod
+                        paymentMethod: selectedPaymentMethod,
+                        couponId: appliedCoupon?.coupon?.id_cupom || null,
+                        discountAmount: appliedCoupon?.discountAmount || 0
                     })
                 });
 
-                const result = await response.json();
                 if (!response.ok) {
-                    throw new Error(result.error || 'Não foi possível reservar este armário.');
+                    let errMsg = 'Não foi possível reservar este armário.';
+                    try {
+                        const errJson = await response.json();
+                        errMsg = errJson.error || errJson.message || errMsg;
+                    } catch {
+                        const text = await response.text();
+                        errMsg = text ? `Erro ${response.status}: ${text.substring(0, 80)}` : `Erro ${response.status}`;
+                    }
+                    throw new Error(errMsg);
                 }
+
+                const result = await response.json();
 
                 correlationID = String(result.reservation.id_locacao);
             }
@@ -257,6 +428,10 @@ const PixPayment = ({ user }) => {
 
     const handleSelectMethod = (method) => {
         setErrorMsg(''); // Clear any previous error banner
+        if (price <= 0) {
+            setErrorMsg('O total a pagar é R$ 0,00. Gateways de pagamento não aceitam cobranças com valor zero.');
+            return;
+        }
         setPaymentMethod(method);
         if (method === 'credit_card' || method === 'boleto') {
             setStatus('redirecting');
@@ -316,12 +491,21 @@ const PixPayment = ({ user }) => {
                 return;
             }
 
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+            }
+
             const isPrefixed = correlationID.startsWith('EXC_') || correlationID.startsWith('UPG_') || correlationID.startsWith('REN_');
             const uniqueCorrelationID = isPrefixed ? `${correlationID}_${Date.now()}` : `REG_${correlationID}_${Date.now()}`;
 
             const response = await fetch('/api/payment/preference', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${accessToken}`
+                },
                 body: JSON.stringify({
                     correlationID: uniqueCorrelationID,
                     value: price * 100, // em centavos
@@ -331,7 +515,8 @@ const PixPayment = ({ user }) => {
                         email: user.email,
                         phone: user.nr_celular || user.phone || ''
                     },
-                    paymentMethod: selectedMethod
+                    paymentMethod: selectedMethod,
+                    origin: window.location.origin
                 })
             });
 
@@ -367,13 +552,22 @@ const PixPayment = ({ user }) => {
                 const correlationID = await getOrCreateRentalCorrelationID(paymentMethod);
                 if (!correlationID) return;
 
+                const { data: sessionData } = await supabase.auth.getSession();
+                const accessToken = sessionData?.session?.access_token;
+                if (!accessToken) {
+                    throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+                }
+
                 const isPrefixed = correlationID.startsWith('EXC_') || correlationID.startsWith('UPG_') || correlationID.startsWith('REN_');
                 const uniqueCorrelationID = isPrefixed ? `${correlationID}_${Date.now()}` : `REG_${correlationID}_${Date.now()}`;
 
                 // Chamar nossa API de backend para criar a cobrança Pix no Mercado Pago
                 const response = await fetch('/api/payment/charge', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    },
                     body: JSON.stringify({
                         correlationID: uniqueCorrelationID,
                         value: price * 100,
@@ -472,7 +666,7 @@ const PixPayment = ({ user }) => {
         generatePix();
 
         return () => {
-            if (subscription) subscription.unsubscribe();
+            if (subscription) supabase.removeChannel(subscription);
             if (checkInterval) clearInterval(checkInterval);
         };
     }, [user, paymentMethod, exchangeInfo?.rentalId, exchangeInfo?.oldLockerId, isExchange, isSemestral, price, selectedLocker.dbId, selectedLocker.id, navigate]);
@@ -486,13 +680,12 @@ const PixPayment = ({ user }) => {
     };
 
     const handleBack = () => {
-        if (status === 'pending' || status === 'generating' || status === 'error') {
+        if (status === 'pending' || status === 'generating' || status === 'error' || status === 'in_person_pending') {
             hasGenerated.current = false;
             setPaymentMethod(null);
             setStatus('selecting');
-            setErrorMsg(''); // Clear error messages when returning to selection
+            setErrorMsg('');
         } else {
-            // Avoid navigation loops returning to external Mercado Pago checkouts in browser history
             if (urlCorrelationID || urlPaymentStatus) {
                 navigate('/dashboard/lockers');
             } else {
@@ -503,9 +696,9 @@ const PixPayment = ({ user }) => {
 
     if (isFetchingContext) {
         return (
-            <div className="redirect-overlay-wrapper premium-theme">
-                <main className="payment-main-content single-card-center">
-                    <section className="card redirecting-card animate-pop-in">
+            <div className="checkout-review-container checkout-payment-container">
+                <main className="checkout-content-grid single-card-center">
+                    <section className="checkout-card loading-context-card">
                         <div className="redirect-loader-container">
                             <div className="dual-loader-ring">
                                 <div className="ring-spinner-outer"></div>
@@ -523,9 +716,9 @@ const PixPayment = ({ user }) => {
     if (status === 'redirecting') {
         const methodLabel = paymentMethod === 'credit_card' ? 'Cartão de Crédito' : (paymentMethod === 'boleto' ? 'Boleto Bancário' : 'Cartão ou Boleto');
         return (
-            <div className="redirect-overlay-wrapper premium-theme">
-                <main className="payment-main-content single-card-center">
-                    <section className="card redirecting-card animate-pop-in">
+            <div className="checkout-review-container checkout-payment-container">
+                <main className="checkout-content-grid single-card-center">
+                    <section className="checkout-card redirecting-card animate-pop-in">
                         <div className="redirect-loader-container">
                             <div className="dual-loader-ring">
                                 <div className="ring-spinner-outer"></div>
@@ -545,85 +738,155 @@ const PixPayment = ({ user }) => {
     }
 
     return (
-        <div className="pix-payment-page premium-theme">
-            <header className="page-header">
-                <button className="back-btn-premium" onClick={handleBack}>
-                    <ChevronLeft size={20} />
+        <div className="checkout-review-container checkout-payment-container">
+            {/* Top Navigation Bar: Voltar | Stepper */}
+            <header className="checkout-top-nav">
+                <button 
+                    type="button" 
+                    className="btn-back-checkout" 
+                    onClick={handleBack}
+                    aria-label="Voltar para a etapa anterior"
+                >
+                    <ChevronLeft size={18} />
+                    <span>Voltar</span>
                 </button>
-                <div className="header-text">
-                    <h1>{isUpgrade ? 'Upgrade de Plano' : isExchange ? 'Pagamento da Taxa de Troca' : isRenewal ? 'Renovar Contrato' : 'Finalizar Pagamento'}</h1>
-                    <p>{isUpgrade ? 'Ao migrar para o plano anual, você garante mais tempo de uso com o melhor custo-benefício.' : isExchange ? 'Após o pagamento, sua troca será processada instantaneamente.' : isRenewal ? 'Renove seu armário com prioridade. O prazo de carência garante a sua vaga.' : 'Sua reserva está garantida enquanto o pagamento estiver pendente.'}</p>
-                    
-                    <div className="bank-security-notice">
-                        <Shield size={14} />
-                        <span>Pagamentos online liberam o armário após aprovação. No presencial, a liberação ocorre somente depois da confirmação da equipe CAMUBOX.</span>
+
+                <div className="checkout-stepper" aria-label="Progresso do checkout">
+                    <div className="stepper-item completed">
+                        <span className="stepper-badge" aria-hidden="true">
+                            <Check size={12} strokeWidth={3} />
+                        </span>
+                        <span className="stepper-label">Armário</span>
+                    </div>
+                    <div className="stepper-divider completed" aria-hidden="true" />
+                    <div className="stepper-item completed">
+                        <span className="stepper-badge" aria-hidden="true">
+                            <Check size={12} strokeWidth={3} />
+                        </span>
+                        <span className="stepper-label">Revisão</span>
+                    </div>
+                    <div className="stepper-divider completed" aria-hidden="true" />
+                    <div className="stepper-item active" aria-current="step">
+                        <span className="stepper-badge" aria-hidden="true">3</span>
+                        <span className="stepper-label">Pagamento</span>
                     </div>
                 </div>
+
+                <div className="top-nav-spacer" aria-hidden="true" />
             </header>
 
-            <div className="payment-grid-premium">
-                {/* Compact Top Summary - Visible on Mobile */}
-                <section className="compact-payment-summary">
-                    <div className="summary-item">
-                        <img src="/lockers.png" alt="Armário" className="locker-picto" />
-                        <span>{isExchange ? `Novo Armário #${selectedLocker.id}` : `Armário #${rentalDetails.id}`}</span>
-                    </div>
-                    {selectedLocker.floor && (
-                        <div className="summary-item">
-                            <span>{selectedLocker.floor}</span>
-                        </div>
-                    )}
-                    <div className="summary-item">
-                        <IoMdPricetag size={18} style={{ color: 'var(--primary)' }} />
-                        <span>{rentalDetails.contract}</span>
-                    </div>
-                    <div className="summary-item price-badge">
-                        <span>{rentalDetails.price}</span>
-                    </div>
-                </section>
+            {/* Page Heading */}
+            <div className="checkout-heading">
+                <h1>{isUpgrade ? 'Upgrade de plano' : isExchange ? 'Taxa de troca' : isRenewal ? 'Renovação de contrato' : 'Finalizar pagamento'}</h1>
+                <p>{isUpgrade ? 'Migre para o plano anual e garanta seu armário por mais tempo.' : isExchange ? 'Após o pagamento, sua troca será processada instantaneamente.' : isRenewal ? 'Renove seu armário com prioridade.' : 'Escolha a forma de pagamento para concluir sua locação.'}</p>
+            </div>
 
-                <main className="payment-main-content">
-                    <section className="qr-card card">
+            {/* Main Content Grid (2 Columns on Desktop) */}
+            <main className="checkout-payment-grid">
+                {/* Left Column: Action / Payment Method */}
+                <div className="checkout-payment-main">
+                    <section className="checkout-card payment-action-card">
                         {status !== 'selecting' && (
-                            <div className="card-top">
+                            <div className="card-top-header">
+                                <h2>{status === 'confirmed' ? 'Confirmação' : status === 'in_person_pending' ? 'Pagamento Presencial' : 'Pagamento via Pix'}</h2>
                                 <div className={`status-pill ${status}`}>
-                                    {status === 'generating' && <><RefreshCcw size={14} className="animate-spin" /> <span>Carregando...</span></>}
-                                    {status === 'pending' && <><Clock size={14} /> <span>Aguardando...</span></>}
-                                    {status === 'in_person_pending' && <><Clock size={14} /> <span>Aguardando atendimento</span></>}
-                                    {status === 'verifying' && <><RefreshCcw size={14} className="animate-spin" /> <span>Analisando Confirmação...</span></>}
-                                    {status === 'confirmed' && <><CheckCircle2 size={14} /> <span>Pago</span></>}
-                                    {status === 'error' && <><XCircle size={14} /> <span>Erro</span></>}
+                                    {status === 'generating' && <><RefreshCcw size={13} className="animate-spin" /> <span>Gerando...</span></>}
+                                    {status === 'pending' && <><Clock size={13} /> <span>Aguardando</span></>}
+                                    {status === 'in_person_pending' && <><Clock size={13} /> <span>Aguardando equipe</span></>}
+                                    {status === 'verifying' && <><RefreshCcw size={13} className="animate-spin" /> <span>Verificando...</span></>}
+                                    {status === 'confirmed' && <><CheckCircle2 size={13} /> <span>Confirmado</span></>}
+                                    {status === 'error' && <><XCircle size={13} /> <span>Erro</span></>}
                                 </div>
                             </div>
                         )}
 
                         {status === 'selecting' ? (
                             <div className="payment-method-selector">
+                                <div className="card-top-title">
+                                    <h2>Forma de pagamento</h2>
+                                </div>
+
                                 {errorMsg && (
-                                    <div className="error-banner" style={{ 
-                                        display: 'flex', 
-                                        alignItems: 'center', 
-                                        gap: '10px', 
-                                        padding: '12px 16px', 
-                                        background: '#fff5f5', 
-                                        border: '1px solid #ffe3e3', 
-                                        borderRadius: '12px', 
-                                        color: '#e53e3e', 
-                                        marginBottom: '1.5rem', 
-                                        fontSize: '0.85rem',
-                                        fontWeight: '500'
-                                    }}>
-                                        <AlertCircle size={18} style={{ flexShrink: 0 }} />
+                                    <div className="payment-error-banner">
+                                        <AlertCircle size={16} />
                                         <span>{errorMsg}</span>
                                     </div>
                                 )}
-                                <h3 className="selector-title">Escolha como deseja pagar</h3>
-                                <p className="selector-subtitle">Selecione uma das opções abaixo para prosseguir com a locação.</p>
-                                
+
+                                {/* Coupon Section */}
+                                {!isExchange && !isUpgrade && (
+                                    <div className="checkout-coupon-box">
+                                        {appliedCoupon ? (
+                                            <div className="coupon-applied-bar">
+                                                <div className="coupon-applied-main">
+                                                    <div className="coupon-applied-icon">
+                                                        <CheckCircle2 size={16} />
+                                                    </div>
+                                                    <span className="coupon-applied-code">
+                                                        {appliedCoupon.coupon?.cd_codigo || couponCode}
+                                                    </span>
+                                                    <span className="coupon-applied-badge">
+                                                        -R$ {appliedCoupon.discountAmount?.toFixed(2).replace('.', ',')}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleRemoveCoupon}
+                                                    className="coupon-remove-btn"
+                                                    title="Remover cupom"
+                                                    aria-label="Remover cupom"
+                                                >
+                                                    <X size={15} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="coupon-direct-form">
+                                                <div className="coupon-direct-row">
+                                                    <div className="coupon-input-wrapper">
+                                                        <Tag size={16} className="coupon-field-icon" />
+                                                        <input
+                                                            type="text"
+                                                            placeholder="Código do cupom"
+                                                            value={couponCode}
+                                                            onChange={e => {
+                                                                setCouponCode(e.target.value.toUpperCase());
+                                                                if (couponError) setCouponError('');
+                                                            }}
+                                                            onKeyDown={e => e.key === 'Enter' && handleApplyCoupon()}
+                                                            className={`coupon-direct-input ${couponError ? 'has-error' : ''}`}
+                                                            autoCapitalize="characters"
+                                                            autoCorrect="off"
+                                                            spellCheck="false"
+                                                        />
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleApplyCoupon}
+                                                        disabled={isValidatingCoupon || !couponCode.trim()}
+                                                        className="coupon-direct-btn"
+                                                    >
+                                                        {isValidatingCoupon ? (
+                                                            <RefreshCcw size={14} className="spin-fast" />
+                                                        ) : (
+                                                            'Aplicar'
+                                                        )}
+                                                    </button>
+                                                </div>
+                                                {couponError && (
+                                                    <div className="coupon-inline-error">
+                                                        <AlertCircle size={13} />
+                                                        <span>{couponError}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
                                 <div className="method-cards-grid">
-                                    <button className="method-card-btn" onClick={() => handleSelectMethod('pix')}>
+                                    <button type="button" className="method-card-btn" onClick={() => handleSelectMethod('pix')}>
                                         <div className="method-card-icon pix-icon-bg">
-                                            <QrCode size={24} />
+                                            <QrCode size={22} />
                                         </div>
                                         <div className="method-card-info">
                                             <h4>Pix (Imediato)</h4>
@@ -632,20 +895,20 @@ const PixPayment = ({ user }) => {
                                         <ChevronRight size={18} className="arrow-icon" />
                                     </button>
 
-                                    <button className="method-card-btn" onClick={() => handleSelectMethod('credit_card')}>
+                                    <button type="button" className="method-card-btn" onClick={() => handleSelectMethod('credit_card')}>
                                         <div className="method-card-icon card-icon-bg">
-                                            <CreditCard size={24} />
+                                            <CreditCard size={22} />
                                         </div>
                                         <div className="method-card-info">
                                             <h4>Cartão de Crédito</h4>
-                                            <p>Pague em até 12x (liberação em minutos)</p>
+                                            <p>Pague em até 12x (liberação rápida)</p>
                                         </div>
                                         <ChevronRight size={18} className="arrow-icon" />
                                     </button>
 
-                                    <button className="method-card-btn" onClick={() => handleSelectMethod('boleto')}>
+                                    <button type="button" className="method-card-btn" onClick={() => handleSelectMethod('boleto')}>
                                         <div className="method-card-icon boleto-icon-bg">
-                                            <Barcode size={24} />
+                                            <Barcode size={22} />
                                         </div>
                                         <div className="method-card-info">
                                             <h4>Boleto Bancário</h4>
@@ -654,9 +917,9 @@ const PixPayment = ({ user }) => {
                                         <ChevronRight size={18} className="arrow-icon" />
                                     </button>
 
-                                    <button className="method-card-btn" onClick={() => handleSelectMethod('in_person')}>
+                                    <button type="button" className="method-card-btn" onClick={() => handleSelectMethod('in_person')}>
                                         <div className="method-card-icon in-person-icon-bg">
-                                            <HandCoins size={24} />
+                                            <HandCoins size={22} />
                                         </div>
                                         <div className="method-card-info">
                                             <h4>Pagamento Presencial</h4>
@@ -665,114 +928,203 @@ const PixPayment = ({ user }) => {
                                         <ChevronRight size={18} className="arrow-icon" />
                                     </button>
                                 </div>
+
+                                <div className="bank-security-notice">
+                                    <Shield size={14} />
+                                    <span>Pagamentos online liberam o armário após aprovação. No presencial, a liberação ocorre após confirmação da equipe.</span>
+                                </div>
                             </div>
                         ) : status === 'in_person_pending' ? (
                             <div className="in-person-pending-card">
-                                <div className="in-person-pending-icon"><HandCoins size={38} /></div>
+                                <div className="in-person-pending-icon"><HandCoins size={36} /></div>
                                 <h3>Solicitação registrada</h3>
-                                <p>Procure a equipe CAMUBOX para realizar o pagamento. O armário será liberado somente após a confirmação do recebimento.</p>
+                                <p>Procure a equipe CAMUBOX para realizar o pagamento. O armário será liberado logo após a confirmação do recebimento.</p>
                                 <div className="in-person-reference">
                                     <span>Referência</span>
                                     <strong>{inPersonPayment?.id_woovi_charge || 'Pagamento presencial'}</strong>
                                 </div>
+                                <button 
+                                    type="button" 
+                                    className="btn-in-person-done" 
+                                    onClick={() => navigate('/dashboard/lockers')}
+                                >
+                                    Voltar aos armários
+                                </button>
+                            </div>
+                        ) : status === 'confirmed' ? (
+                            <div className="payment-success-card animate-bounce-in">
+                                <div className="success-header">
+                                    <div className="success-icon-wrapper">
+                                        <CheckCircle2 size={36} />
+                                    </div>
+                                    <h3>{isUpgrade ? 'Upgrade Realizado!' : isExchange ? 'Troca Realizada!' : 'Pagamento confirmado!'}</h3>
+                                </div>
+                                <p>{isUpgrade ? 'Seu plano foi alterado para Anual e a validade do seu contrato foi estendida.' : isExchange ? 'Sua troca foi concluída e o novo armário já está ativo.' : isRenewal ? 'Seu contrato foi renovado! O armário continua garantido para você.' : 'Sua locação foi confirmada e o armário já está liberado.'}</p>
+                                <button className="go-to-lockers-btn" onClick={() => navigate('/dashboard/my-locker')}>
+                                    <span>Ver Meus Armários</span>
+                                    <ArrowRight size={18} />
+                                </button>
                             </div>
                         ) : (
                             <div className="qr-main-container">
                                 <div className={`qr-frame ${status === 'confirmed' ? 'paid' : ''}`}>
                                     {status === 'generating' ? (
                                         <div className="qr-loader-container">
-                                            <RefreshCcw size={48} className="animate-spin" style={{ color: 'var(--primary)', opacity: 0.5 }} />
-                                            <span style={{ marginTop: 12, fontSize: '0.8rem', opacity: 0.5 }}>Preparando pagamento...</span>
+                                            <RefreshCcw size={42} className="animate-spin" style={{ color: 'var(--primary)', opacity: 0.6 }} />
+                                            <span style={{ marginTop: 12, fontSize: '0.82rem', opacity: 0.7 }}>Preparando pagamento Pix...</span>
                                         </div>
                                     ) : status === 'error' ? (
-                                        <XCircle size={80} color="var(--red-500)" />
+                                        <XCircle size={70} color="#ef4444" />
                                     ) : (
-                                        <img src={qrCodeData?.qrCodeImage} alt="QR Code Pix" style={{borderRadius: 8}} />
+                                        <img src={qrCodeData?.qrCodeImage} alt="QR Code Pix" className="qr-image" />
                                     )}
-                                    
-                                    {status === 'confirmed' && (
-                                        <div className="success-overlay">
-                                            <CheckCircle2 size={60} />
+                                </div>
+
+                                {paymentMethod === 'pix' && status !== 'generating' && (
+                                    <>
+                                        <p className="qr-instruction">Aponte a câmera do aplicativo do seu banco para o QR Code acima</p>
+
+                                        <div className="pix-copy-area">
+                                            <label>Código Copia e Cola</label>
+                                            <div className="copy-input-group">
+                                                <input type="text" value={qrCodeData?.brCode || 'Gerando código...'} readOnly />
+                                                <button 
+                                                    type="button" 
+                                                    className={`copy-btn-premium ${copied ? 'success' : ''}`} 
+                                                    onClick={handleCopy} 
+                                                    disabled={!qrCodeData?.brCode}
+                                                >
+                                                    {copied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+                                                    <span>{copied ? 'Copiado!' : 'Copiar'}</span>
+                                                </button>
+                                            </div>
+                                            {errorMsg && <p className="error-message" style={{color: '#ef4444', marginTop: 8}}>{errorMsg}</p>}
                                         </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
 
-                        {paymentMethod === 'pix' && status !== 'confirmed' && status !== 'selecting' && status !== 'generating' && (
-                            <>
-                                <p className="qr-instruction">Aponte a câmera do seu aplicativo de banco para o QR Code acima</p>
+                                        <div className={`pix-timer-badge ${pixTimeLeft < 300 ? 'warning' : ''}`}>
+                                            <Clock size={14} />
+                                            {pixTimeLeft > 0 ? (
+                                                <span>Pague em até <strong>{formatPixTimer(pixTimeLeft)}</strong></span>
+                                            ) : (
+                                                <span>Reserva expirada. Por favor, gere um novo código.</span>
+                                            )}
+                                        </div>
 
-                                <div className="pix-copy-area">
-                                    <label>Código Copia e Cola</label>
-                                    <div className="copy-input-group">
-                                        <input type="text" value={status === 'generating' ? 'Gerando código...' : (qrCodeData?.brCode || 'Erro ao carregar')} readOnly />
-                                        <button className={`copy-btn-premium ${copied ? 'success' : ''}`} onClick={handleCopy} disabled={status === 'generating' || !qrCodeData?.brCode}>
-                                            {copied ? <CheckCircle2 size={18} /> : <Copy size={18} />}
-                                            <span>{copied ? 'Copiado' : 'Copiar'}</span>
+                                        <button 
+                                            type="button" 
+                                            className="btn-change-payment-method"
+                                            onClick={handleBack}
+                                        >
+                                            <ChevronLeft size={16} />
+                                            <span>Trocar forma de pagamento</span>
                                         </button>
-                                    </div>
-                                    {errorMsg && <p className="error-message p-sm" style={{color: 'var(--red-500)', marginTop: 8}}>{errorMsg}</p>}
-                                </div>
-                            </>
+                                    </>
+                                )}
+                            </div>
                         )}
                     </section>
-                </main>
 
-                <aside className="payment-sidebar">
-                    <div className="order-summary card">
-                        <h3>Resumo do {isExchange ? 'Processo' : 'Pedido'}</h3>
-                        <div className="order-rows">
-                            <div className="order-row">
-                                <img src="/lockers.png" alt="" className="nav-img-icon" style={{ opacity: 0.7 }} />
-                                <span>{isExchange ? `Novo Armário #${selectedLocker.id}` : `Armário #${rentalDetails.id}`}</span>
-                            </div>
-                            <div className="order-row">
-                                <IoMdPricetag size={20} style={{ color: 'var(--primary)' }} />
-                                <span>{rentalDetails.contract}</span>
-                            </div>
+                    {status !== 'confirmed' && status !== 'in_person_pending' && (
+                        <div className="checkout-cancel-wrapper mobile-only">
+                            <button 
+                                type="button" 
+                                className="btn-cancel-checkout" 
+                                onClick={() => navigate('/dashboard/lockers')}
+                            >
+                                <X size={15} />
+                                <span>Cancelar locação</span>
+                            </button>
                         </div>
-                        <div className="order-total">
-                            <label>Valor Total</label>
-                            <span className="price-tag">{rentalDetails.price}</span>
-                        </div>
-                    </div>
+                    )}
+                </div>
 
-                    <div className="action-stack">
-                        {status !== 'confirmed' ? (
-                            <>
-                                {status !== 'selecting' && status !== 'in_person_pending' && (
-                                    <div className="auto-verify-badge">
-                                        <RefreshCcw size={16} className="animate-spin" />
-                                        <span>Aguardando confirmação automática...</span>
-                                    </div>
-                                )}
-                                {status === 'in_person_pending' && (
-                                    <div className="in-person-waiting-badge">
-                                        <Clock size={17} />
-                                        <span>Aguardando confirmação da equipe</span>
-                                    </div>
-                                )}
-                                <button className="cancel-order-btn" onClick={() => navigate('/dashboard/lockers')}>
-                                    {status === 'in_person_pending' ? 'Voltar aos armários' : 'Cancelar locação'}
-                                </button>
-                            </>
-                        ) : (
-                            <div className="payment-success-card animate-bounce-in">
-                                <div className="success-header">
-                                    <CheckCircle2 size={32} />
-                                    <h3>{isUpgrade ? 'Upgrade Realizado!' : isExchange ? 'Troca Realizada!' : 'Sucesso!'}</h3>
+                {/* Right Column: "Sua reserva" (Summary Card - Exact Design of DigitalContract) */}
+                <aside className="checkout-payment-sidebar">
+                    <section className="checkout-card reserve-summary-card">
+                        <div className="card-top-title">
+                            <h2>{isExchange ? 'Resumo da troca' : 'Sua reserva'}</h2>
+                        </div>
+
+                        <div className="reserve-details-row">
+                            <div className="locker-picto-box" aria-hidden="true">
+                                <div className="nav-mask-icon icon-lockers" />
+                            </div>
+                            <div className="reserve-details-info">
+                                <h3>{isExchange ? `Novo Armário #${selectedLocker.id}` : `Armário #${selectedLocker.id}`}</h3>
+                                <div className="reserve-meta-item">
+                                    <Layers size={13} className="meta-icon" />
+                                    <span>{selectedLocker.size || 'Pequeno'} · {selectedLocker.floor || '1º Andar'}</span>
                                 </div>
-                                <p>{isUpgrade ? 'Seu plano foi alterado para Anual e a validade do seu contrato foi estendida.' : isExchange ? 'Sua troca foi concluída e o novo armário já está ativo.' : isRenewal ? 'Seu contrato foi renovado! O armário continua garantido para você.' : 'Sua locação foi confirmada e o armário já está liberado.'}</p>
-                                <button className="go-to-lockers-btn" onClick={() => navigate('/dashboard/my-locker')}>
-                                    Ver Meus Armários
-                                    <ArrowRight size={18} />
-                                </button>
+                                <div className="reserve-meta-item duration-meta">
+                                    <Calendar size={13} className="meta-icon duration-icon" />
+                                    <div className="duration-lines">
+                                        <span className="duration-main">{durationLabel}</span>
+                                        {periodLabel && (
+                                            <span className="duration-period">{periodLabel}</span>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                        )}
-                    </div>
+                        </div>
+
+                        <div className="reserve-pricing-section">
+                            <div className="reserve-divider" />
+                            <div className="reserve-pricing-rows">
+                                {(hasEconomicDiscount || appliedCoupon) && (
+                                    <div className="pricing-row original-price-row">
+                                        <span className="pricing-row-label">Valor original</span>
+                                        <span className="pricing-row-value original-strikethrough">{formatBRL(rawOriginalPrice)}</span>
+                                    </div>
+                                )}
+
+                                {hasEconomicDiscount && (
+                                    <div className="pricing-row discount-price-row">
+                                        <div className="discount-label-col">
+                                            <span className="discount-title">
+                                                <span className="discount-prefix">Desconto </span>Linha Econômica
+                                            </span>
+                                            <span className="discount-percent-badge">-{discountPercent}%</span>
+                                        </div>
+                                        <span className="pricing-row-value discount-amount-value">- {formatBRL(economicDiscountAmount)}</span>
+                                    </div>
+                                )}
+
+                                {appliedCoupon && (
+                                    <div className="pricing-row discount-price-row coupon-discount-row">
+                                        <div className="discount-label-col">
+                                            <span className="discount-title">Cupom</span>
+                                            <span className="discount-percent-badge">
+                                                {appliedCoupon.coupon?.cd_codigo || couponCode}
+                                            </span>
+                                        </div>
+                                        <span className="pricing-row-value discount-amount-value">- {formatBRL(appliedCoupon.discountAmount)}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {(hasEconomicDiscount || appliedCoupon) && <div className="reserve-sub-divider" />}
+
+                            <div className="reserve-total-footer">
+                                <span className="total-label">Total a pagar</span>
+                                <span className="total-value">{formatBRL(price)}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    {status !== 'confirmed' && status !== 'in_person_pending' && (
+                        <div className="checkout-cancel-wrapper desktop-only">
+                            <button 
+                                type="button" 
+                                className="btn-cancel-checkout" 
+                                onClick={() => navigate('/dashboard/lockers')}
+                            >
+                                <X size={15} />
+                                <span>Cancelar locação</span>
+                            </button>
+                        </div>
+                    )}
                 </aside>
-            </div>
+            </main>
         </div>
     );
 };

@@ -1,17 +1,34 @@
+import { createServerClient, authenticateUser, calculateOfficialPriceBRL } from './_pricing.js';
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const { correlationID, value, comment, customer } = req.body;
+  const { correlationID, comment, customer } = req.body || {};
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
 
   if (!accessToken) {
     return res.status(500).json({ error: 'MERCADO_PAGO_ACCESS_TOKEN not configured' });
   }
 
+  if (!correlationID) {
+    return res.status(400).json({ error: 'Identificador da operação é obrigatório' });
+  }
+
   try {
-    const valueBRL = Number(value) / 100;
+    const supabase = createServerClient();
+    const auth = await authenticateUser(supabase, req);
+    if (auth.error) {
+      return res.status(auth.status).json({ error: auth.error });
+    }
+
+    let valueBRL;
+    try {
+      valueBRL = await calculateOfficialPriceBRL(supabase, correlationID, auth.user);
+    } catch (pricingErr) {
+      return res.status(400).json({ error: pricingErr.message || 'Dados de cobrança inválidos' });
+    }
     
     // Split name into first and last name for Mercado Pago payer field
     const nameParts = (customer?.name || 'Cliente Camubox').trim().split(' ');
@@ -48,6 +65,7 @@ export default async function handler(req, res) {
           } : {})
         },
         external_reference: correlationID,
+        date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         ...(hasPublicWebhook ? { notification_url: process.env.MERCADO_PAGO_WEBHOOK_URL || `${baseUrl}/api/payment/webhook` } : {})
       })
     });

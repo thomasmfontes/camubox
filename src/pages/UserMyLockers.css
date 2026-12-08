@@ -114,6 +114,13 @@
     color: #166534;
 }
 
+.status-tag.plan-tag {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    letter-spacing: 0.3px;
+}
+
 .status-tag.encerrada {
     background: #fef2f2;
     color: #991b1b;

@@ -17,11 +17,13 @@ import {
     Users,
     User,
     HelpCircle,
-    ShieldOff
+    ShieldOff,
+    Percent
 } from 'lucide-react';
 import { dbService } from '../services/supabaseClient';
 import CustomSelect from '../components/CustomSelect';
 import LockerGuideModal from '../components/LockerGuideModal';
+import LockerPromoBanner from '../components/LockerPromoBanner';
 import './UserLockerSelection.css';
 
 const UserLockerSelection = ({ user }) => {
@@ -37,10 +39,12 @@ const UserLockerSelection = ({ user }) => {
     const [lockers, setLockers] = useState([]);
     const [selectedLocker, setSelectedLocker] = useState(null);
     const [isPanelOpen, setIsPanelOpen] = useState(false);
+    const [systemConfig, setSystemConfig] = useState({});
     const [filters, setFilters] = useState({
         floorId: 'All',
         sizeId: exchangeSize ? 'All' : 'All', // We will force sizeId if exchanging
-        contract: 'Semestral'
+        contract: 'Semestral',
+        onlyEconomic: false
     });
     const [lookups, setLookups] = useState({ floors: {}, sizes: {}, statuses: {}, positions: {} });
     const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -74,6 +78,7 @@ const UserLockerSelection = ({ user }) => {
 
                 if (!lockersRes.error && lockersRes.data) {
                     const config = configRes.data || {};
+                    setSystemConfig(config);
                     setExchangeFee(config.vl_taxa_troca ?? 20);
 
                     // Normalize status helper
@@ -109,6 +114,25 @@ const UserLockerSelection = ({ user }) => {
                             const sizeLabel = l.dc_tamanho || l.nm_tamanho || 'Pequeno';
                             const isLarge = sizeLabel.toLowerCase() === 'grande';
 
+                            const posLabel = (l.dc_posicao || l.nm_posicao || '')
+                                .normalize("NFD")
+                                .replace(/[\u0300-\u036f]/g, "")
+                                .trim()
+                                .toUpperCase();
+                            const isEconomic = posLabel === 'BAIXO' || posLabel.includes('BAIXO') || l.id_posicao === 4;
+                            const discountPercent = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+                            const applyDiscount = (val) => {
+                                if (!val) return 0;
+                                if (!discountPercent) return Number(val);
+                                const discounted = Number(val) * (1 - discountPercent / 100);
+                                return Math.round(discounted);
+                            };
+
+                            const origMonth = isLarge ? (config.vl_grande_mensal ?? 35) : (config.vl_pequeno_mensal ?? 25);
+                            const origQuarter = isLarge ? (config.vl_grande_trimestral ?? 65) : (config.vl_pequeno_trimestral ?? 45);
+                            const origSem = isLarge ? (config.vl_grande_semestral ?? 100) : (config.vl_pequeno_semestral ?? 70);
+                            const origAnn = isLarge ? (config.vl_grande_anual ?? 150) : (config.vl_pequeno_anual ?? 100);
+
                             uniqueMap.set(l.id_armario, {
                                 id: formattedNr,
                                 nr: formattedNr,
@@ -120,8 +144,16 @@ const UserLockerSelection = ({ user }) => {
                                 position: l.dc_posicao || l.nm_posicao || 'Não definida',
                                 status: normalizeStatus((l.id_status === 3 || l.id_status === 6 || l.id_status === 7) ? l.dc_status : (l.situacao || l.dc_status || 'Disponivel')),
                                 nm_liga: l.nm_liga,
-                                priceSem: isLarge ? config.vl_grande_semestral : config.vl_pequeno_semestral,
-                                priceAnn: isLarge ? config.vl_grande_anual : config.vl_pequeno_anual,
+                                isEconomic,
+                                discountPercent,
+                                priceMonth: applyDiscount(origMonth),
+                                priceQuarter: applyDiscount(origQuarter),
+                                priceSem: applyDiscount(origSem),
+                                priceAnn: applyDiscount(origAnn),
+                                origMonth,
+                                origQuarter,
+                                origSem,
+                                origAnn,
                                 isMine: userActiveLockers.has(l.id_armario)
                             });
                         }
@@ -164,10 +196,39 @@ const UserLockerSelection = ({ user }) => {
         checkWaitingList();
     }, [statusModal, user]);
 
+    const economicAvailableCount = useMemo(() => {
+        const fFloorId = filters.floorId;
+        const fSizeId = filters.sizeId;
+        const fSearch = searchTerm.trim().toLowerCase();
+        const selectedFloorName = lookups.floors?.[fFloorId];
+        const selectedSizeName = lookups.sizes?.[fSizeId];
+
+        return lockers.filter(locker => {
+            if (!locker.isEconomic || locker.status !== 'disponivel') return false;
+
+            const matchesSearch = !fSearch || locker.id.toLowerCase().includes(fSearch);
+
+            const matchesFloor = fFloorId === 'All' ||
+                locker.localId?.toString() === fFloorId.toString() ||
+                (selectedFloorName && locker.floor === selectedFloorName);
+
+            let matchesSize = fSizeId === 'All' ||
+                locker.sizeId?.toString() === fSizeId.toString() ||
+                (selectedSizeName && locker.size === selectedSizeName);
+
+            if (exchangeSize) {
+                matchesSize = locker.size.toLowerCase() === exchangeSize.toLowerCase();
+            }
+
+            return matchesSearch && matchesFloor && matchesSize;
+        }).length;
+    }, [lockers, filters.floorId, filters.sizeId, searchTerm, lookups, exchangeSize]);
+
     const displayLockers = useMemo(() => {
         const fFloorId = filters.floorId;
         const fSizeId = filters.sizeId;
         const fSearch = searchTerm.trim().toLowerCase();
+        const fOnlyEconomic = filters.onlyEconomic;
 
         const selectedFloorName = lookups.floors?.[fFloorId];
         const selectedSizeName = lookups.sizes?.[fSizeId];
@@ -194,10 +255,12 @@ const UserLockerSelection = ({ user }) => {
                     matchesStatus = locker.status === 'disponivel';
                 }
 
-                return matchesSearch && matchesFloor && matchesSize && matchesStatus;
+                const matchesEconomic = !fOnlyEconomic || (locker.isEconomic && locker.status === 'disponivel');
+
+                return matchesSearch && matchesFloor && matchesSize && matchesStatus && matchesEconomic;
             })
             .sort((a, b) => (parseInt(a.nr) || 0) - (parseInt(b.nr) || 0));
-    }, [lockers, filters.floorId, filters.sizeId, searchTerm, lookups, exchangeSize, exchangeFor]);
+    }, [lockers, filters.floorId, filters.sizeId, filters.onlyEconomic, searchTerm, lookups, exchangeSize, exchangeFor]);
 
     const openLockerDetails = useCallback(async (locker) => {
         // If locker is reserved, check if it's for this user
@@ -265,13 +328,25 @@ const UserLockerSelection = ({ user }) => {
             <header className="page-header">
                 <div className="header-text">
                     <h1>{exchangeFor ? 'Troca de Armário' : 'Armários Disponíveis'}</h1>
-                    <p>{exchangeFor ? 'Selecione o armário desejado para concluir a troca.' : 'Encontre a melhor unidade para seu semestre.'}</p>
+                    <p>{exchangeFor ? 'Selecione o armário desejado para concluir a troca.' : 'Escolha o armário perfeito para a sua rotina.'}</p>
                 </div>
-                <button className="help-guide-btn" onClick={() => setIsGuideOpen(true)}>
+                <button 
+                    className="help-guide-btn" 
+                    onClick={() => setIsGuideOpen(true)}
+                    title="Guia de Armários"
+                    aria-label="Guia de Armários"
+                >
                     <HelpCircle size={20} />
-                    <span>Guia de Armários</span>
                 </button>
             </header>
+
+            {!exchangeFor && (
+                <LockerPromoBanner 
+                    onFilterEconomic={() => setFilters(prev => ({ ...prev, onlyEconomic: true }))}
+                    onResetFilter={() => setFilters(prev => ({ ...prev, onlyEconomic: false }))}
+                    economicAvailableCount={economicAvailableCount}
+                />
+            )}
 
             <section className="filter-bar-premium">
                 <div className="search-group">
@@ -300,6 +375,23 @@ const UserLockerSelection = ({ user }) => {
                     onChange={(val) => setFilters({ ...filters, sizeId: val })}
                     disabled={!!exchangeSize}
                 />
+
+                <button
+                    type="button"
+                    className={`btn-economic-filter ${filters.onlyEconomic ? 'active' : ''}`}
+                    onClick={() => setFilters(prev => ({ ...prev, onlyEconomic: !prev.onlyEconomic }))}
+                    title="Ver armários da fileira inferior com desconto da Linha Econômica"
+                >
+                    <span className="trigger-icon">
+                        <Percent size={18} />
+                    </span>
+                    <span className="trigger-text">
+                        Linha Econômica
+                    </span>
+                    <span className="economic-badge-count">
+                        {economicAvailableCount}
+                    </span>
+                </button>
             </section>
 
             <div className="matrix-container">
@@ -314,9 +406,14 @@ const UserLockerSelection = ({ user }) => {
                             displayLockers.map((locker) => (
                                 <button
                                     key={locker.dbId}
-                                    className={`locker-unit ${getStatusClass(locker.status)} ${selectedLocker?.id === locker.id ? 'active' : ''} ${userWaitingList.has(locker.dbId) ? 'is-waiting-mine' : ''}`}
+                                    className={`locker-unit ${getStatusClass(locker.status)} ${selectedLocker?.id === locker.id ? 'active' : ''} ${userWaitingList.has(locker.dbId) ? 'is-waiting-mine' : ''} ${locker.isEconomic ? 'is-economic-unit' : ''}`}
                                     onClick={() => openLockerDetails(locker)}
                                 >
+                                    {locker.isEconomic && locker.status === 'disponivel' && !userWaitingList.has(locker.dbId) && (
+                                        <div className="unit-corner-economic" title={`Linha Econômica: ${locker.discountPercent}% OFF`}>
+                                            <Percent size={11} strokeWidth={2.6} />
+                                        </div>
+                                    )}
                                     <span className="unit-number">{locker.id}</span>
                                     {userWaitingList.has(locker.dbId) && <Calendar size={14} className="unit-icon-mine" />}
                                     {locker.status === 'ocupado' && !userWaitingList.has(locker.dbId) && <Lock size={12} className="unit-icon" />}
@@ -338,7 +435,7 @@ const UserLockerSelection = ({ user }) => {
                                     <button
                                         className="btn-reset-filters"
                                         onClick={() => {
-                                            setFilters({ floorId: 'All', sizeId: 'All', contract: 'Semestral' });
+                                            setFilters({ floorId: 'All', sizeId: 'All', contract: 'Semestral', onlyEconomic: false });
                                             setSearchTerm('');
                                         }}
                                     >
@@ -410,8 +507,50 @@ const UserLockerSelection = ({ user }) => {
 
                                 {!exchangeFor && (
                                     <div className="drawer-section">
-                                        <h3 className="section-title">Planos Disponíveis</h3>
-                                        <div className="contract-grid">
+                                        <div className="plans-header-row">
+                                            <h3 className="section-title">Planos Disponíveis</h3>
+                                            {selectedLocker.isEconomic && (
+                                                <span 
+                                                    className="badge-economic-discount"
+                                                    title={`Linha Econômica: ${selectedLocker.discountPercent}% de desconto já aplicado`}
+                                                >
+                                                    {selectedLocker.discountPercent}% OFF
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="contract-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                                            {systemConfig.is_planos_curtos_habilitados !== false && (
+                                                <>
+                                                    <div
+                                                        className={`plan-card ${filters.contract === 'Mensal' ? 'active' : ''}`}
+                                                        onClick={() => setFilters({ ...filters, contract: 'Mensal' })}
+                                                    >
+                                                        <div className="plan-selection-info">
+                                                            <span className="plan-name">Mensal</span>
+                                                            <div className="plan-price-info">
+                                                                <span className="currency">R$</span>
+                                                                <span className="amount">{selectedLocker.priceMonth}</span>
+                                                            </div>
+                                                        </div>
+                                                        <div className="plan-radio" />
+                                                    </div>
+
+                                                    <div
+                                                        className={`plan-card ${filters.contract === 'Trimestral' ? 'active' : ''}`}
+                                                        onClick={() => setFilters({ ...filters, contract: 'Trimestral' })}
+                                                    >
+                                                        <div className="plan-selection-info">
+                                                            <span className="plan-name">Trimestral</span>
+                                                            <div className="plan-price-info">
+                                                                <span className="currency">R$</span>
+                                                                <span className="amount">{selectedLocker.priceQuarter}</span>
+                                                            </div>
+                                                        </div>
+                                                        <div className="plan-radio" />
+                                                    </div>
+                                                </>
+                                            )}
+
                                             <div
                                                 className={`plan-card ${filters.contract === 'Semestral' ? 'active' : ''}`}
                                                 onClick={() => setFilters({ ...filters, contract: 'Semestral' })}
@@ -474,11 +613,21 @@ const UserLockerSelection = ({ user }) => {
                                                 }
                                             });
                                         } else {
+                                            const selectedPrice = (function() {
+                                                if (filters.contract === 'Mensal') return selectedLocker.priceMonth;
+                                                if (filters.contract === 'Trimestral') return selectedLocker.priceQuarter;
+                                                if (filters.contract === 'Anual') return selectedLocker.priceAnn;
+                                                return selectedLocker.priceSem;
+                                            })();
+
                                             navigate('/dashboard/checkout/contract', {
                                                 state: {
                                                     locker: {
                                                         ...selectedLocker,
-                                                        plan: filters.contract
+                                                        plan: filters.contract,
+                                                        selectedPrice: selectedPrice,
+                                                        isEconomic: selectedLocker.isEconomic,
+                                                        discountPercent: selectedLocker.discountPercent
                                                     }
                                                 }
                                             });

@@ -17,12 +17,37 @@ import {
     User as UserIcon,
     HandCoins,
     Phone,
-    Mail
+    Mail,
+    RotateCcw
 } from 'lucide-react';
 import { supabase, dbService } from '../services/supabaseClient';
 import CustomSelect from '../components/CustomSelect';
-import * as XLSX from 'xlsx';
+
 import './AdminPayments.css';
+
+const RefundCoinIcon = ({ size = 18, className = '' }) => (
+    <span
+        role="img"
+        aria-label="Estornar"
+        className={`refund-custom-icon ${className}`}
+        style={{
+            display: 'inline-block',
+            width: `${size}px`,
+            height: `${size}px`,
+            backgroundColor: 'currentColor',
+            WebkitMaskImage: 'url(/assets/refund-icon.png)',
+            WebkitMaskSize: 'contain',
+            WebkitMaskRepeat: 'no-repeat',
+            WebkitMaskPosition: 'center',
+            maskImage: 'url(/assets/refund-icon.png)',
+            maskSize: 'contain',
+            maskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            verticalAlign: 'middle',
+            flexShrink: 0
+        }}
+    />
+);
 
 const AdminPayments = () => {
     const [transactions, setTransactions] = useState([]);
@@ -32,13 +57,17 @@ const AdminPayments = () => {
     const [pendingInPerson, setPendingInPerson] = useState([]);
     const [resolutionModal, setResolutionModal] = useState(null);
     const [isResolving, setIsResolving] = useState(false);
+    const [refundModal, setRefundModal] = useState(null);
+    const [isRefunding, setIsRefunding] = useState(false);
+    const [refundSuccessMsg, setRefundSuccessMsg] = useState('');
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
     
     // Search and Filters
     const [searchTerm, setSearchTerm] = useState('');
     const [filters, setFilters] = useState({
-        transactionType: 'All'
+        transactionType: 'All',
+        status: 'All'
     });
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
@@ -209,11 +238,11 @@ const AdminPayments = () => {
                     setPendingInPerson(localPending || []);
                 }
 
-                // 2. Fetch directly from t_transacao in Supabase
+                // 2. Fetch directly from t_transacao in Supabase (incluindo estornos/cancelados para auditoria completa)
                 const { data: dbTransactions, error: txErr } = await supabase
                     .from('t_transacao')
                     .select('*')
-                    .in('dc_status', ['CONCLUIDO', 'CONFLITO'])
+                    .in('dc_status', ['CONCLUIDO', 'CONFLITO', 'CANCELADO'])
                     .order('dt_pagamento', { ascending: false });
                 
                 if (txErr) throw txErr;
@@ -241,6 +270,9 @@ const AdminPayments = () => {
                     combinedData = dbTransactions.map((tx) => {
                         return {
                             id: tx.id_woovi_charge || tx.id_transacao,
+                            transactionId: tx.id_transacao,
+                            paymentId: tx.id_woovi_charge,
+                            rentalId: tx.id_locacao,
                             dt_pagamento: tx.dt_pagamento || tx.dt_criacao,
                             value: parseFloat(tx.vl_transacao),
                             studentName: tx.nm_usuario || 'Usuário Desconhecido',
@@ -251,7 +283,7 @@ const AdminPayments = () => {
                             lockerFloor: tx.nm_local || 'Térreo',
                             contractType: tx.tp_plano || 'SEMESTRAL',
                             transactionType: tx.tp_operacao || 'Locação',
-                            financialStatus: tx.dc_status || 'CONCLUIDO',
+                            financialStatus: (tx.dc_status === 'CANCELADO' || tx.payload_webhook?.status === 'refunded' || (tx.payload_webhook?.refunds && tx.payload_webhook.refunds.length > 0)) ? 'ESTORNADO' : (tx.dc_status || 'CONCLUIDO'),
                             payloadWebhook: tx.payload_webhook || null,
                             paymentDateFormatted: formatIsoDate(tx.dt_pagamento || tx.dt_criacao),
                             paymentTimeFormatted: formatIsoTime(tx.dt_pagamento || tx.dt_criacao),
@@ -369,6 +401,12 @@ const AdminPayments = () => {
                 matchesType = t.transactionType === filters.transactionType;
             }
 
+            // Status filter
+            let matchesStatus = true;
+            if (filters.status && filters.status !== 'All') {
+                matchesStatus = t.financialStatus === filters.status;
+            }
+
             // Date range filter ("De" e "Até")
             let matchesDate = true;
             if (t.dt_pagamento) {
@@ -383,7 +421,7 @@ const AdminPayments = () => {
                 matchesDate = matchesStart && matchesEnd;
             }
 
-            return matchesSearch && matchesType && matchesDate;
+            return matchesSearch && matchesType && matchesStatus && matchesDate;
         });
     }, [transactions, searchTerm, filters, startDate, endDate]);
 
@@ -459,11 +497,24 @@ const AdminPayments = () => {
         let totalPaid = 0;
         let totalNet = 0;
         let totalSalesCount = 0;
+        let totalRefunded = 0;
+        let totalRefundedCount = 0;
         let semestralCount = 0;
         let anualCount = 0;
 
         transactions.forEach(t => {
-            if (t.financialStatus === 'CONFLITO') return;
+            const isRefunded = t.financialStatus === 'ESTORNADO' || t.financialStatus === 'CANCELADO';
+            const isConflict = t.financialStatus === 'CONFLITO';
+
+            // Desconsiderar valores estornados das métricas de faturamento e vendas efetivas
+            if (isRefunded) {
+                totalRefunded += t.value;
+                totalRefundedCount++;
+                return;
+            }
+
+            if (isConflict) return;
+
             totalPaid += t.value;
             totalNet += getTransactionFee(t).netValue;
             totalSalesCount++;
@@ -478,6 +529,8 @@ const AdminPayments = () => {
             totalPaid,
             totalNet,
             totalSalesCount,
+            totalRefunded,
+            totalRefundedCount,
             preferredPlan
         };
     }, [transactions, feeConfig]);
@@ -496,7 +549,8 @@ const AdminPayments = () => {
     }, [searchTerm, filters, startDate, endDate]);
 
     // Export to Excel handler
-    const handleExport = () => {
+    const handleExport = async () => {
+        const XLSX = await import('xlsx');
         const rows = filteredTransactions.map(t => {
             const fullDate = t.paymentTimeFormatted ? `${t.paymentDateFormatted} às ${t.paymentTimeFormatted}` : t.paymentDateFormatted;
             const fee = getTransactionFee(t);
@@ -513,7 +567,9 @@ const AdminPayments = () => {
                 'Tarifa Mercado Pago': formatCurrency(fee.feeAmount),
                 'Valor Líquido': formatCurrency(fee.netValue),
                 'Data do Pagamento': fullDate,
-                'Status': t.financialStatus === 'CONFLITO' ? 'Pago — requer reconciliação' : 'Confirmado (Pago)'
+                'Status': t.financialStatus === 'CONFLITO' 
+                    ? 'Pago — requer reconciliação' 
+                    : (t.financialStatus === 'ESTORNADO' || t.financialStatus === 'CANCELADO' ? 'Estornado' : 'Confirmado (Pago)')
             };
         });
 
@@ -628,6 +684,60 @@ const AdminPayments = () => {
             setError(resolveError.message || 'Não foi possível atualizar o pagamento presencial.');
         } finally {
             setIsResolving(false);
+        }
+    };
+
+    const handleRefundTransaction = async () => {
+        if (!refundModal) return;
+        setIsRefunding(true);
+        setError(null);
+        try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) throw new Error('Sua sessão expirou. Entre novamente.');
+
+            const response = await fetch('/api/payment/refund', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${accessToken}`
+                },
+                body: JSON.stringify({
+                    transactionId: refundModal.transactionId,
+                    paymentId: refundModal.id,
+                    reason: 'Estorno solicitado via painel administrativo'
+                })
+            });
+
+            let result = {};
+            const textResponse = await response.text();
+            try {
+                result = textResponse ? JSON.parse(textResponse) : {};
+            } catch (jsonErr) {
+                console.warn('[Refund API Non-JSON response]', textResponse);
+                result = { error: `Servidor retornou resposta inesperada (${response.status})` };
+            }
+
+            if (!response.ok) {
+                throw new Error(result.error || `Erro HTTP ${response.status} ao processar estorno.`);
+            }
+
+            // Atualizar transação localmente para ESTORNADO
+            setTransactions((current) => current.map((t) => {
+                if (t.id === refundModal.id || (t.transactionId && t.transactionId === refundModal.transactionId)) {
+                    return { ...t, financialStatus: 'ESTORNADO' };
+                }
+                return t;
+            }));
+
+            setRefundSuccessMsg(`Pagamento de ${formatCurrency(refundModal.value)} estornado com sucesso!`);
+            setTimeout(() => setRefundSuccessMsg(''), 5000);
+            setRefundModal(null);
+        } catch (err) {
+            console.error('[Refund Error]', err);
+            setError(err.message || 'Erro ao processar estorno.');
+        } finally {
+            setIsRefunding(false);
         }
     };
 
@@ -966,6 +1076,19 @@ const AdminPayments = () => {
                     onChange={(val) => setFilters({ ...filters, transactionType: val })}
                 />
 
+                <CustomSelect
+                    icon={<CheckCircle2 size={18} />}
+                    label="Status"
+                    value={filters.status || 'All'}
+                    options={{
+                        'All': 'Todos os Status',
+                        'CONCLUIDO': 'Aprovados',
+                        'ESTORNADO': 'Estornados',
+                        'CONFLITO': 'Reconciliação'
+                    }}
+                    onChange={(val) => setFilters({ ...filters, status: val })}
+                />
+
                 <div className="finance-date-filter-wrapper">
                     <div className="date-input-container">
                         <Calendar className="finance-date-icon" size={18} />
@@ -1032,6 +1155,7 @@ const AdminPayments = () => {
                                     <th>Operação</th>
                                     <th>Valor Pago</th>
                                     <th>Data do Pagamento</th>
+                                    <th style={{ textAlign: 'right', paddingRight: '16px' }}>Ações</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1058,9 +1182,7 @@ const AdminPayments = () => {
                                             <td className="col-user">
                                                 <div className="info-item">
                                                     <UserIcon size={14} className="icon-sub" />
-                                                    <div className="user-stack">
-                                                        <span className="txt-main">{toTitleCase(t.studentName)}</span>
-                                                    </div>
+                                                    <span className="txt-main">{toTitleCase(t.studentName)}</span>
                                                 </div>
                                             </td>
 
@@ -1076,24 +1198,59 @@ const AdminPayments = () => {
                                             </td>
 
                                             <td className="col-value">
-                                                <div className="info-item">
-                                                    <div className="value-stack">
-                                                        <span className="value-gross">{formatCurrency(t.value)}</span>
-                                                        <span className="value-fee">{getTransactionFee(t).feeDescription}</span>
-                                                        <span className="value-net">
-                                                            Líq: {formatCurrency(getTransactionFee(t).netValue)}
-                                                        </span>
-                                                    </div>
+                                                <div className="value-display-wrapper">
+                                                    <span className="value-gross">{formatCurrency(t.value)}</span>
+                                                    <span className="value-fee-desktop">{getTransactionFee(t).feeDescription}</span>
+                                                    <span className="value-net">
+                                                        <span className="value-net-prefix">Líq: </span>{formatCurrency(getTransactionFee(t).netValue)}
+                                                    </span>
                                                 </div>
                                             </td>
 
                                             <td className="col-date">
-                                                <div className="info-item">
+                                                <div className="info-item date-info-item">
                                                     <Calendar size={14} className="icon-sub" />
-                                                    <div className="user-stack">
-                                                        <span className="txt-main">{t.paymentDateFormatted}</span>
+                                                    <div className="date-time-stack">
+                                                        <span className="date-text">{t.paymentDateFormatted}</span>
                                                         {t.paymentTimeFormatted && (
-                                                            <span className="txt-sub small">{t.paymentTimeFormatted}</span>
+                                                            <span className="time-text">{t.paymentTimeFormatted}</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            <td className="col-actions">
+                                                <div className="actions-cell-content">
+                                                    <div className="card-status-wrapper">
+                                                        {t.financialStatus === 'ESTORNADO' || t.financialStatus === 'CANCELADO' ? (
+                                                            <span className="card-status-pill status-refunded">
+                                                                <span className="status-dot"></span>
+                                                                <span>Estornado</span>
+                                                            </span>
+                                                        ) : (
+                                                            <span className="card-status-pill status-completed">
+                                                                <span className="status-dot"></span>
+                                                                <span>Concluído</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="card-action-slot">
+                                                        {t.financialStatus !== 'ESTORNADO' && t.financialStatus !== 'CANCELADO' ? (
+                                                            <button 
+                                                                className="btn-refund-icon-action"
+                                                                onClick={() => setRefundModal(t)}
+                                                                title="Estornar pagamento"
+                                                                aria-label="Estornar pagamento"
+                                                            >
+                                                                <RefundCoinIcon size={14} />
+                                                                <span className="mobile-btn-text">Estornar</span>
+                                                            </button>
+                                                        ) : (
+                                                            <span className="badge-refunded desktop-only" title="Pagamento estornado com sucesso">
+                                                                <RefundCoinIcon size={13} />
+                                                                <span>Estornado</span>
+                                                            </span>
                                                         )}
                                                     </div>
                                                 </div>
@@ -1102,7 +1259,7 @@ const AdminPayments = () => {
                                     ))}
                                     {filteredTransactions.length === 0 && (
                                         <tr>
-                                            <td colSpan="5" className="empty-state" style={{ textAlign: 'center', padding: '3rem 1rem' }}>
+                                            <td colSpan="6" className="empty-state" style={{ textAlign: 'center', padding: '3rem 1rem' }}>
                                                 <div className="finance-empty-state">
                                                     <AlertTriangle size={48} style={{ marginBottom: '1rem', opacity: 0.5 }} />
                                                     <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#1e293b', fontWeight: 700 }}>Nenhum pagamento encontrado</h3>
@@ -1153,22 +1310,71 @@ const AdminPayments = () => {
             </div>
 
             {resolutionModal && (
-                <div className="finance-resolution-overlay" onMouseDown={() => !isResolving && setResolutionModal(null)}>
-                    <div className="finance-resolution-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
-                        <div className={`finance-resolution-icon ${resolutionModal.action === 'CONFIRM' ? 'confirm' : 'cancel'}`}>
+                <div className="action-modal-overlay" onMouseDown={() => !isResolving && setResolutionModal(null)}>
+                    <div className="action-modal-card" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
+                        <div className={`modal-icon-container ${resolutionModal.action === 'CONFIRM' ? 'success' : 'confirm'}`}>
                             {resolutionModal.action === 'CONFIRM' ? <CheckCircle2 size={32} /> : <AlertTriangle size={32} />}
                         </div>
-                        <h2>{resolutionModal.action === 'CONFIRM' ? 'Confirmar recebimento?' : 'Cancelar solicitação?'}</h2>
+                        <h3>{resolutionModal.action === 'CONFIRM' ? 'Confirmar recebimento?' : 'Cancelar solicitação?'}</h3>
                         <p>
                             {resolutionModal.action === 'CONFIRM'
                                 ? <>Confirme que recebeu <strong>{formatCurrency(resolutionModal.payment.vl_transacao)}</strong> de <strong>{toTitleCase(resolutionModal.payment.nm_usuario)}</strong>.</>
                                 : <>A reserva presencial de <strong>{toTitleCase(resolutionModal.payment.nm_usuario)}</strong> será cancelada.</>}
                         </p>
-                        <div className="finance-resolution-actions">
-                            <button className="secondary" onClick={() => setResolutionModal(null)} disabled={isResolving}>Voltar</button>
-                            <button className={resolutionModal.action === 'CONFIRM' ? 'confirm' : 'cancel'} onClick={handleResolveInPerson} disabled={isResolving}>
+                        <div className="modal-footer-actions">
+                            <button className="modal-btn-cancel" onClick={() => setResolutionModal(null)} disabled={isResolving}>Voltar</button>
+                            <button className={`modal-btn-confirm ${resolutionModal.action === 'CONFIRM' ? 'primary' : 'danger'}`} onClick={handleResolveInPerson} disabled={isResolving}>
                                 {isResolving && <Loader2 className="animate-spin" size={18} />}
                                 {resolutionModal.action === 'CONFIRM' ? 'Confirmar pagamento' : 'Cancelar solicitação'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {refundModal && (
+                <div className="action-modal-overlay" onMouseDown={() => !isRefunding && setRefundModal(null)}>
+                    <div className="action-modal-card" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
+                        <div className="modal-icon-container error">
+                            <RefundCoinIcon size={30} />
+                        </div>
+                        <h3>Confirmar Estorno?</h3>
+                        <p className="modal-intro-text">
+                            Esta ação processará o reembolso no gateway e é irreversível.
+                        </p>
+
+                        <div className="refund-summary-box">
+                            <div className="refund-summary-line">
+                                <span className="label">Aluno</span>
+                                <strong className="val">{toTitleCase(refundModal.studentName)}</strong>
+                            </div>
+                            {refundModal.lockerNumber && (
+                                <div className="refund-summary-line">
+                                    <span className="label">Armário</span>
+                                    <strong className="val">#{String(refundModal.lockerNumber).padStart(3, '0')}</strong>
+                                </div>
+                            )}
+                            <div className="refund-summary-line">
+                                <span className="label">Operação</span>
+                                <strong className="val">{refundModal.transactionType}</strong>
+                            </div>
+                            <div className="refund-summary-line highlight-val">
+                                <span className="label">Valor do Estorno</span>
+                                <strong className="val val-red">{formatCurrency(refundModal.value)}</strong>
+                            </div>
+                            <div className="refund-summary-disclaimer">
+                                <AlertTriangle size={13} />
+                                <span>Reembolso via Mercado Pago • Armário liberado para vistoria</span>
+                            </div>
+                        </div>
+
+                        <div className="modal-footer-actions">
+                            <button className="modal-btn-cancel" onClick={() => setRefundModal(null)} disabled={isRefunding}>
+                                Voltar
+                            </button>
+                            <button className="modal-btn-confirm danger" onClick={handleRefundTransaction} disabled={isRefunding}>
+                                {isRefunding && <Loader2 className="animate-spin" size={18} />}
+                                Confirmar Estorno
                             </button>
                         </div>
                     </div>

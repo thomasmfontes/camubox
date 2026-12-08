@@ -17,7 +17,7 @@ import {
 import { supabase } from '../services/supabaseClient';
 import './Sidebar.css';
 
-const Sidebar = ({ role = 'user', onLogout, isOpen, onClose }) => {
+const Sidebar = ({ role = 'user', onLogout, isOpen, onClose, isCollapsed = false }) => {
     const navigate = useNavigate();
     const location = useLocation();
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -93,11 +93,11 @@ const Sidebar = ({ role = 'user', onLogout, isOpen, onClose }) => {
     const menuItems = role === 'admin' ? adminMenu : userMenu;
 
     return (
-        <aside className={`sidebar ${isOpen ? 'mobile-open' : ''}`}>
+        <aside className={`sidebar ${isOpen ? 'mobile-open' : ''} ${isCollapsed ? 'collapsed' : ''}`}>
             <div className="sidebar-header">
                 <div className="sidebar-logo">
                     <img src="/pwa-icon.png" alt="Logo" className="sidebar-logo-img" />
-                    <span>CAMUBOX</span>
+                    <span className="sidebar-logo-text">CAMUBOX</span>
                 </div>
                 <button className="mobile-close-btn-wrapper" onClick={onClose}>
                     <X size={20} />
@@ -111,6 +111,7 @@ const Sidebar = ({ role = 'user', onLogout, isOpen, onClose }) => {
                     <button
                         key={item.label}
                         className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
+                        title={item.label}
                         onClick={() => {
                             if (onClose) onClose();
                             navigate(item.path);
@@ -127,9 +128,14 @@ const Sidebar = ({ role = 'user', onLogout, isOpen, onClose }) => {
             </nav>
 
             <div className="sidebar-footer">
-                <button className="nav-item logout-btn" onClick={handleLogoutClick} disabled={isLoggingOut}>
+                <button 
+                    className="nav-item logout-btn" 
+                    onClick={handleLogoutClick} 
+                    disabled={isLoggingOut}
+                    title={isLoggingOut ? 'Saindo...' : 'Sair'}
+                >
                     <LogOut size={20} />
-                    <span>{isLoggingOut ? 'Saindo...' : 'Sair'}</span>
+                    <span className="logout-label">{isLoggingOut ? 'Saindo...' : 'Sair'}</span>
                 </button>
             </div>
         </aside>

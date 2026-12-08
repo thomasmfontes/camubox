@@ -1,19 +1,33 @@
+import { createServerClient, authenticateUser, calculateOfficialPriceBRL } from './_pricing.js';
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const { correlationID, value, comment, customer, paymentMethod } = req.body;
+  const { correlationID, comment, customer, paymentMethod } = req.body || {};
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
 
   if (!accessToken) {
     return res.status(500).json({ error: 'MERCADO_PAGO_ACCESS_TOKEN not configured' });
   }
 
+  if (!correlationID) {
+    return res.status(400).json({ error: 'Invalid payment data' });
+  }
+
   try {
-    const valueBRL = Number(value) / 100;
-    if (!correlationID || !Number.isFinite(valueBRL) || valueBRL <= 0) {
-      return res.status(400).json({ error: 'Invalid payment data' });
+    const supabase = createServerClient();
+    const auth = await authenticateUser(supabase, req);
+    if (auth.error) {
+      return res.status(auth.status).json({ error: auth.error });
+    }
+
+    let valueBRL;
+    try {
+      valueBRL = await calculateOfficialPriceBRL(supabase, correlationID, auth.user);
+    } catch (pricingErr) {
+      return res.status(400).json({ error: pricingErr.message || 'Invalid payment data' });
     }
 
     const fullName = String(customer?.name || '').trim();
@@ -31,10 +45,14 @@ export default async function handler(req, res) {
         }
       } : {})
     };
+    const clientOrigin = req.body?.origin;
     const host = req.headers.host || 'camubox.com';
     const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-    const baseUrl = `${protocol}://${host}`;
-    const hasPublicWebhook = process.env.MERCADO_PAGO_WEBHOOK_URL || (!baseUrl.includes('localhost') && !baseUrl.includes('127.0.0.1'));
+    const defaultBaseUrl = `${protocol}://${host}`;
+    const baseUrl = (clientOrigin && (clientOrigin.includes('camubox.com') || clientOrigin.includes('localhost') || clientOrigin.includes('127.0.0.1')))
+      ? clientOrigin
+      : defaultBaseUrl;
+    const hasPublicWebhook = process.env.MERCADO_PAGO_WEBHOOK_URL || (!defaultBaseUrl.includes('localhost') && !defaultBaseUrl.includes('127.0.0.1'));
 
     // Configure exclusions based on user's selection
     const paymentMethodsConfig = {};

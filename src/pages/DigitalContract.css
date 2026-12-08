@@ -1,276 +1,1256 @@
-.digital-contract.premium-theme {
-    padding: 1rem 0 0 0;
-    max-width: 900px;
+/* ==========================================================================
+   CHECKOUT: REVISE SUA LOCAÇÃO (TERMOS DE LOCAÇÃO)
+   Design System Institucional CAMUBOX • Mobile-First & WCAG 2.2 AA Compliant
+   ========================================================================== */
+
+.checkout-review-container {
+    width: 100%;
     margin: 0 auto;
-}
-
-
-.contract-flex-layout {
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
 }
 
-.contract-main-content {
+/* ==========================================================================
+   TOP NAVIGATION: Voltar | Stepper | Checkout Seguro
+   ========================================================================== */
+
+.checkout-top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.btn-back-checkout {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: transparent;
+    border: none;
+    color: #475569;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+
+.btn-back-checkout:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.btn-back-checkout:focus-visible {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+/* Stepper (Desktop Default: Inline) */
+.checkout-stepper {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.stepper-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.stepper-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    background-color: #e2e8f0;
+    color: #64748b;
+    transition: all 0.25s ease;
+    flex-shrink: 0;
+}
+
+.stepper-item.completed {
+    color: #059669;
+    font-weight: 700;
+}
+
+.stepper-item.completed .stepper-badge {
+    background-color: #059669;
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+}
+
+.stepper-item.active {
+    color: #003d2b;
+    font-weight: 800;
+}
+
+.stepper-item.active .stepper-badge {
+    background-color: #003d2b;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 61, 43, 0.25);
+}
+
+.stepper-divider {
+    width: 24px;
+    height: 2px;
+    background-color: #e2e8f0;
+    border-radius: 2px;
+}
+
+.stepper-divider.completed {
+    background-color: #059669;
+}
+
+.top-nav-spacer {
+    width: 75px;
+    height: 1px;
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   HEADING
+   ========================================================================== */
+
+.checkout-heading {
+    margin-top: 0.15rem;
+}
+
+.checkout-heading h1 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #003d2b;
+    letter-spacing: -0.025em;
+    margin: 0 0 0.25rem 0;
+    line-height: 1.2;
+}
+
+.checkout-heading p {
+    font-size: 0.9375rem;
+    color: #64748b;
+    margin: 0;
+    font-weight: 500;
+}
+
+/* ==========================================================================
+   CARDS & GRID
+   ========================================================================== */
+
+.checkout-content-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.checkout-cards-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+}
+
+.checkout-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    padding: 1.4rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-top-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+
+.card-top-title h2 {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+
+.card-title-icon {
+    color: #003d2b;
+    flex-shrink: 0;
+}
+
+.card-title-icon.text-emerald {
+    color: #059669;
+}
+
+/* ==========================================================================
+   CARD: SUA RESERVA (COMPACT & CLEAN)
+   ========================================================================== */
+
+.reserve-summary-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.reserve-details-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: #f0fdf4;
+    border: 1.5px solid #d1fae5;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.locker-picto-box {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 42px;
+    height: 42px;
+    border-right: 1.5px solid #d1fae5;
+    border-bottom: 1.5px solid #d1fae5;
+    border-top-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+    background: #ffffff;
+    color: #003d2b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    transition: all 0.2s ease;
+}
+
+.locker-picto-box .nav-mask-icon {
+    width: 22px;
+    height: 22px;
+    background-color: #003d2b;
+}
+
+.nav-mask-icon {
+    width: 22px;
+    height: 22px;
+    background-color: currentColor;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+}
+
+.icon-lockers {
+    mask-image: url('/lockers.png');
+    -webkit-mask-image: url('/lockers.png');
+}
+
+.reserve-details-info {
+    display: flex;
+    flex-direction: column;
+    padding: 0 1rem 0.85rem 0;
+    gap: 0.35rem;
     width: 100%;
 }
 
-/* Improved Rental Summary */
-.compact-rental-summary {
+.reserve-details-info h3 {
+    height: 42px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.25rem 2rem;
-    background: #ffffff;
-    border: 1.5px solid #f1f5f9;
-    border-radius: 24px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+    padding-left: 50px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    line-height: 1;
 }
 
-.summary-section {
+.reserve-meta-item {
     display: flex;
     align-items: center;
+    gap: 0.55rem;
+    padding-left: 10px;
+    font-size: 0.8125rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.meta-icon {
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* Two-line duration presentation with clear hierarchy */
+.duration-meta {
+    align-items: flex-start;
+}
+
+.duration-meta .meta-icon {
+    margin-top: 0;
+}
+
+.duration-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.25;
+}
+
+.duration-main {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+}
+
+.duration-period {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.reserve-divider {
+    height: 1px;
+    background-color: #f1f5f9;
+    margin: 0.85rem 0 0.75rem 0;
+}
+
+/* Pricing Breakdown (Linha Econômica) */
+.reserve-pricing-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.reserve-pricing-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.15rem 0 0.35rem 0;
+}
+
+.pricing-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.pricing-row-label {
+    color: #64748b;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.pricing-row-value {
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.original-price-row .pricing-row-value {
+    color: #94a3b8;
+    text-decoration: line-through;
+    font-weight: 600;
+    font-size: 0.8125rem;
+}
+
+.discount-price-row {
+    align-items: center;
+}
+
+.discount-label-col {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.discount-title {
+    color: #065f46;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.discount-percent-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap !important;
+}
+
+.discount-amount-value {
+    color: #16a34a;
+    font-weight: 700;
+    font-size: 0.875rem;
+    white-space: nowrap !important;
+}
+
+.reserve-sub-divider {
+    height: 1px;
+    background-color: #f1f5f9;
+    margin: 0.55rem 0 0.65rem 0;
+}
+
+.reserve-total-footer {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
     gap: 1rem;
 }
 
-.summary-icon {
-    width: 42px;
-    height: 42px;
-    background: #f8fafc;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--primary);
-}
-
-.summary-icon svg {
-    opacity: 0.8;
-}
-
-.summary-info {
-    display: flex;
-    flex-direction: column;
-}
-
-.summary-info label {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: 800;
-    color: #94a3b8;
-    margin-bottom: 2px;
-}
-
-.summary-info span {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #1e293b;
-}
-
-.price-badge-premium {
-    background: #003d2b;
-    color: white;
-    padding: 12px 20px;
-    border-radius: 18px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    box-shadow: 0 8px 20px rgba(0, 61, 43, 0.25);
-    transition: all 0.3s;
-}
-
-.price-badge-premium:hover {
-    transform: scale(1.02);
-}
-
-.price-badge-premium label {
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    font-weight: 700;
-    opacity: 0.7;
-    margin-bottom: 2px;
-}
-
-.price-badge-premium span {
-    font-size: 1.2rem;
-    font-weight: 800;
-}
-
-.locker-picto {
-    width: 22px;
-    height: 22px;
-    object-fit: contain;
-    filter: brightness(0) saturate(100%) invert(14%) sepia(82%) saturate(836%) hue-rotate(113deg) brightness(95%) contrast(106%);
-}
-
-/* Main Contract Card */
-.contract-view-card {
-    display: flex;
-    flex-direction: column;
-    padding: 2rem;
-    background: white;
-    border-radius: 24px;
-    border: 1.5px solid #f1f5f9;
-}
-
-.contract-view-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #f8fafc;
-}
-
-.contract-view-header h2 {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: #1e293b;
-}
-
-.contract-icon-img {
-    color: var(--primary);
-}
-
-.contract-view-body {
-    max-height: 350px;
-    overflow-y: auto;
-    padding-right: 1.5rem;
-    font-size: 0.95rem;
-    line-height: 1.7;
+.total-label {
+    font-size: 0.875rem;
+    font-weight: 600;
     color: #475569;
 }
 
-/* Bottom Actions Card - FIXED CONTRAST */
-.contract-actions-card {
-    padding: 2rem;
-    background: #f0fdf4 !important;
-    /* Soft Emerald background for contrast */
-    border: 2px solid #bbf7d0 !important;
-    border-radius: 24px;
+.total-value {
+    font-size: 1.65rem;
+    font-weight: 900;
+    color: #003d2b;
+    letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   CARD: ANTES DE CONTINUAR (DESKTOP)
+   ========================================================================== */
+
+.rules-bullet-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 0.55rem;
 }
 
-.acceptance-toggle {
+.rule-bullet-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    font-size: 0.8125rem;
+    color: #334155;
+    line-height: 1.35;
+    font-weight: 500;
+}
+
+.rule-check {
+    color: #059669;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.rules-info-footer {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed #e2e8f0;
     display: flex;
     align-items: center;
-    gap: 1.25rem;
-    cursor: pointer;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
+    gap: 0.45rem;
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 500;
 }
 
-.acceptance-toggle input {
+.rules-info-footer svg {
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   CARD: TERMOS E CONDIÇÕES DE LOCAÇÃO
+   ========================================================================== */
+
+.terms-overview-card {
+    padding: 1.4rem;
+}
+
+.terms-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.terms-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.terms-header-left h2 {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.contract-badge-pill {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #003d2b;
+    background: #ecfdf5;
+    border: 1px solid #d1fae5;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.terms-card-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.75rem;
+}
+
+.terms-intro-box {
+    flex: 1;
+}
+
+.terms-summary-text {
+    font-size: 0.84rem;
+    color: #475569;
+    line-height: 1.55;
+    margin: 0;
+}
+
+/* Rules list hidden by default on desktop (as it lives in its own card) */
+.mobile-only-rules {
     display: none;
 }
 
-.custom-checkbox-premium {
-    min-width: 28px;
-    height: 28px;
-    border: 2.5px solid #10b981;
-    border-radius: 10px;
-    position: relative;
-    transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    background: white;
-}
-
-.acceptance-toggle:hover .custom-checkbox-premium {
-    transform: scale(1.05);
-    border-color: #059669;
-}
-
-.acceptance-toggle input:checked+.custom-checkbox-premium {
-    background: #10b981;
-    box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
-}
-
-.acceptance-toggle input:checked+.custom-checkbox-premium::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 8px;
-    width: 6px;
-    height: 12px;
-    border: solid white;
-    border-width: 0 3px 3px 0;
-    transform: rotate(45deg);
-}
-
-.acceptance-toggle span {
+.btn-view-full-terms {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
+    font-size: 0.8125rem;
     font-weight: 700;
-    font-size: 1rem;
-    color: #064e3b;
-    /* Dark Green Text */
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
 }
 
-.advance-payment-btn {
-    width: 100%;
-    padding: 1.4rem;
-    background: #10b981;
-    color: white;
-    border: none;
-    border-radius: 20px;
-    font-weight: 800;
-    font-size: 1.15rem;
+.btn-view-full-terms:hover {
+    background-color: #f8fafc;
+    border-color: #003d2b;
+    color: #003d2b;
+}
+
+.btn-view-full-terms:focus-visible {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   ACTION FOOTER: Checkbox + Botão Principal
+   ========================================================================== */
+
+.checkout-action-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.terms-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
     cursor: pointer;
+    user-select: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.terms-checkbox-label:hover .custom-checkbox-box:not(.checked) {
+    border-color: #003d2b;
+}
+
+.custom-checkbox-box {
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+    display: grid;
+    place-items: center;
+    color: #ffffff;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+    flex-shrink: 0;
+    position: relative;
+    user-select: none;
+    transform: none !important;
+}
+
+.custom-checkbox-box.checked {
+    background-color: #003d2b;
+    border-color: #003d2b;
+    transform: none !important;
+}
+
+.terms-checkbox-label input:focus-visible + .custom-checkbox-box {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+.animated-check-svg {
+    width: 15px;
+    height: 15px;
+    color: #ffffff;
+    pointer-events: none;
+    display: block;
+}
+
+.animated-check-svg path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition: stroke-dashoffset 0.15s ease-in, opacity 0.1s ease;
+}
+
+.custom-checkbox-box.checked .animated-check-svg path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition: stroke-dashoffset 0.3s cubic-bezier(0.25, 1, 0.5, 1) 0.04s, opacity 0.04s ease;
+}
+
+.btn-continue-checkout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: #003d2b;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+    padding: 0.85rem 1.75rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 61, 43, 0.18);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+}
+
+.btn-continue-checkout:not(.disabled):hover {
+    background-color: #00291d;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(0, 61, 43, 0.25);
+}
+
+.btn-continue-checkout:focus-visible {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+.btn-continue-checkout.disabled {
+    background-color: #cbd5e1;
+    color: #94a3b8;
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 0.8;
+}
+
+/* ==========================================================================
+   TERMS MODAL / FULL-SCREEN DEDICATED READER
+   ========================================================================== */
+
+.terms-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-    box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2);
+    z-index: 9999;
+    padding: 1.5rem;
+    animation: fadeInModal 0.2s ease-out;
 }
 
-.advance-payment-btn.disabled {
-    opacity: 0.3;
-    background: #94a3b8;
-    cursor: not-allowed;
-    box-shadow: none;
+@keyframes fadeInModal {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
-.advance-payment-btn:not(.disabled):hover {
-    transform: translateY(-4px);
-    background: #059669;
-    box-shadow: 0 15px 30px rgba(16, 185, 129, 0.4);
+.terms-modal-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 680px;
+    max-height: 82vh;
+    border-radius: 24px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popInModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@keyframes popInModal {
+    from { transform: scale(0.96) translateY(8px); opacity: 0; }
+    to { transform: scale(1) translateY(0); opacity: 1; }
+}
 
+.terms-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #f1f5f9;
+}
 
-@media (max-width: 768px) {
-    .digital-contract.premium-theme {
+.terms-modal-title-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.modal-title-icon {
+    color: #003d2b;
+}
+
+.terms-modal-header h2 {
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+}
+
+.terms-modal-close-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.terms-modal-close-btn:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.terms-modal-close-btn:focus-visible {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+.terms-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: #334155;
+}
+
+.terms-loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1rem;
+    gap: 1rem;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.terms-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #003d2b;
+    border-radius: 50%;
+    animation: spinTerms 0.8s linear infinite;
+}
+
+@keyframes spinTerms {
+    to { transform: rotate(360deg); }
+}
+
+.terms-legal-text {
+    font-size: 0.875rem;
+    line-height: 1.75;
+    color: #334155;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.terms-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #f1f5f9;
+    background: #f8fafc;
+}
+
+.btn-modal-dismiss {
+    background-color: #003d2b;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-modal-dismiss:hover {
+    background-color: #00291d;
+}
+
+.btn-modal-dismiss:focus-visible {
+    outline: 2px solid #003d2b;
+    outline-offset: 2px;
+}
+
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f8fafc;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+}
+
+/* Screen reader only utility */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE INTERMEDIÁRIA (TABLETS: 431px a 899px)
+   ========================================================================== */
+
+@media (max-width: 899px) {
+    .terms-card-content {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.15rem;
+    }
+
+    .btn-view-full-terms {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (min-width: 431px) and (max-width: 767px) {
+    /* Tablet Portrait / Phablet: 1 coluna harmoniosa */
+    .checkout-cards-row {
+        grid-template-columns: 1fr;
+    }
+
+    .checkout-action-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+    }
+
+    .btn-continue-checkout {
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE MOBILE-FIRST (< 430px) — 2 CARDS COMPACTOS & POLIMENTO FINAL
+   ========================================================================== */
+
+@media (max-width: 430px) {
+    .checkout-review-container {
+        gap: 0.65rem;
+        /* Margem de segurança inferior para o rodapé fixo nunca cobrir os cards */
+        padding-bottom: 7.5rem;
+    }
+
+    .checkout-content-grid {
+        gap: 0.65rem;
+    }
+
+    .checkout-top-nav {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        padding-bottom: 0.35rem;
+    }
+
+    /* 1. STEPPER MOBILE REFINADO: CÍRCULOS CONECTADOS COM RÓTULOS ABAIXO */
+    .checkout-stepper {
+        order: 3;
+        width: 100%;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 0.35rem;
+        border-top: 1px dashed #f1f5f9;
+        gap: 0;
+    }
+
+    .stepper-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+        min-width: 66px;
+    }
+
+    .stepper-label {
+        font-size: 0.72rem;
+        white-space: nowrap;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+    }
+
+    .stepper-divider {
+        width: 32px;
+        height: 2px;
+        margin-top: 10px; /* Alinha perfeitamente com o meio do círculo de 22px */
+        flex-shrink: 0;
+    }
+
+    .top-nav-spacer {
+        display: none;
+    }
+
+    /* 2. ESPAÇO REDUZIDO ENTRE STEPPER E TÍTULO PRINCIPAL */
+    .checkout-heading {
+        margin-top: 0.1rem;
+        margin-bottom: 0.1rem;
+    }
+
+    .checkout-heading h1 {
+        font-size: 1.35rem;
+        margin-bottom: 0.1rem;
+    }
+
+    .checkout-heading p {
+        font-size: 0.8125rem;
+    }
+
+    .checkout-cards-row {
+        grid-template-columns: 1fr;
+        gap: 0.65rem;
+    }
+
+    /* Oculta card separado "Antes de continuar" no mobile */
+    .desktop-only-card {
+        display: none !important;
+    }
+
+    /* CARD "SUA RESERVA" COMPACTO */
+    .reserve-summary-card {
+        padding: 0.9rem;
+        border-radius: 16px;
+    }
+
+    .card-top-title {
+        margin-bottom: 0.85rem;
+    }
+
+    .card-top-title h2 {
+        font-size: 0.875rem;
+    }
+
+    .reserve-details-row {
+        border-radius: 12px;
         padding: 0;
     }
 
-    .compact-rental-summary {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1.25rem;
-        padding: 1.5rem;
+    .locker-picto-box {
+        width: 36px;
+        height: 36px;
+        border-top-left-radius: 12px;
+        border-bottom-right-radius: 12px;
     }
 
-    .summary-section {
-        width: 100%;
+    .locker-picto-box .nav-mask-icon {
+        width: 19px;
+        height: 19px;
     }
 
-    .price-badge-premium {
-        width: 100%;
+    .reserve-details-info {
+        padding: 0 0.85rem 0.75rem 0;
+        gap: 0.25rem;
+    }
+
+    .reserve-details-info h3 {
+        height: 36px;
+        padding-left: 44px;
+        font-size: 0.95rem;
+    }
+
+    .reserve-meta-item {
+        padding-left: 8.5px;
+        gap: 0.45rem;
+        font-size: 0.775rem;
+    }
+
+    .duration-main {
+        font-size: 0.775rem;
+    }
+
+    .duration-period {
+        font-size: 0.7rem;
+    }
+
+    .pricing-row {
+        font-size: 0.775rem;
+        gap: 0.5rem;
+    }
+
+    .original-price-row .pricing-row-value {
+        font-size: 0.775rem;
+    }
+
+    .discount-price-row {
         align-items: center;
     }
 
-    .contract-view-card {
-        padding: 1.5rem;
+    .discount-label-col {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-wrap: nowrap;
     }
 
-    .contract-actions-card {
-        padding: 1.5rem;
+    .discount-title {
+        font-size: 0.775rem;
+        white-space: nowrap;
     }
 
-    .acceptance-toggle span {
-        font-size: 0.9rem;
+    .discount-percent-badge {
+        font-size: 0.625rem;
+        padding: 1px 5px;
+        white-space: nowrap;
+    }
+
+    .discount-amount-value {
+        font-size: 0.8125rem;
+    }
+
+    .reserve-sub-divider {
+        margin: 0.45rem 0 0.5rem 0;
+    }
+
+    .reserve-divider {
+        margin: 0.55rem 0 0.45rem 0;
+    }
+
+    .total-label {
+        font-size: 0.8125rem;
+    }
+
+    .total-value {
+        font-size: 1.45rem;
+    }
+
+    /* CARD "TERMOS E CONDIÇÕES" (UNIFICADO NO MOBILE) */
+    .terms-overview-card {
+        padding: 0.9rem;
+        border-radius: 16px;
+    }
+
+    .terms-card-header {
+        margin-bottom: 0.55rem;
+    }
+
+    .terms-header-left h2 {
+        font-size: 0.875rem;
+        white-space: normal;
+        line-height: 1.25;
+    }
+
+    .contract-badge-pill {
+        display: none !important;
+    }
+
+    .terms-card-content {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.55rem;
+    }
+
+    /* 4. QUADRO INTRODUTÓRIO DOS TERMOS COMPACTADO */
+    .terms-intro-box {
+        background-color: #f8fafc;
+        border: 1px solid #f1f5f9;
+        border-radius: 10px;
+        padding: 0.5rem 0.65rem;
+    }
+
+    .terms-summary-text {
+        font-size: 0.76rem;
+        line-height: 1.4;
+        color: #475569;
+    }
+
+    .mobile-only-rules {
+        display: flex !important;
+        margin: 0.15rem 0;
+        gap: 0.4rem;
+    }
+
+    .rule-bullet-item {
+        font-size: 0.76rem;
+        gap: 0.45rem;
+        line-height: 1.3;
+    }
+
+    .rule-check {
+        width: 14px;
+        height: 14px;
+        margin-top: 1px;
+    }
+
+    .btn-view-full-terms {
+        width: 100%;
+        justify-content: center;
+        padding: 0.6rem;
+        font-size: 0.8125rem;
+        border-radius: 10px;
+    }
+
+    /* 5. RODAPÉ FIXO REFINADO E MAIS COMPACTO */
+    .checkout-action-footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px)) 1rem;
+        border-top: 1px solid #e2e8f0;
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.05);
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.45rem;
+        z-index: 100;
+    }
+
+    .terms-checkbox-label {
+        font-size: 0.75rem;
+        gap: 0.45rem;
+        line-height: 1.2;
+    }
+
+    .custom-checkbox-box {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+    }
+
+    .animated-check-svg {
+        width: 13.5px;
+        height: 13.5px;
+    }
+
+    .btn-continue-checkout {
+        width: 100%;
+        padding: 0.75rem;
+        border-radius: 12px;
+        font-size: 0.875rem;
+    }
+
+    /* MODAL FULL-SCREEN NO MOBILE */
+    .terms-modal-overlay {
+        padding: 0;
+        align-items: flex-end;
+    }
+
+    .terms-modal-card {
+        max-width: 100%;
+        max-height: 100%;
+        height: 100%;
+        border-radius: 0;
+        border: none;
+    }
+
+    .terms-modal-header {
+        padding: 0.85rem 1rem;
+        background: #ffffff;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .terms-modal-header h2 {
+        font-size: 0.95rem;
+    }
+
+    .terms-modal-body {
+        padding: 1rem 0.85rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .terms-modal-footer {
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    }
+
+    .btn-modal-dismiss {
+        width: 100%;
+        padding: 0.8rem;
+        font-size: 0.875rem;
+    }
+}
+
+@media (max-width: 380px) {
+    .discount-prefix {
+        display: none;
     }
 }

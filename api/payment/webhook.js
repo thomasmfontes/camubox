@@ -58,6 +58,55 @@ export default async function handler(req, res) {
 
     console.log(`>>> Mercado Pago Payment status: ${status} for ID: ${paymentId}`);
 
+    if (status === 'refunded') {
+      console.log(`ℹ️ Webhook: Pagamento ID ${paymentId} foi estornado no Mercado Pago. Sincronizando banco.`);
+      if (process.env.SUPABASE_URL) {
+        const supabase = createClient(
+          process.env.SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+        const chargeId = String(paymentData.id);
+        const { data: tx } = await supabase
+          .from('t_transacao')
+          .select('id_transacao, id_locacao')
+          .or(`id_woovi_charge.eq.${chargeId},dc_correlation_id.eq.${paymentData.external_reference || ''}`)
+          .maybeSingle();
+
+        if (tx) {
+          await supabase
+            .from('t_transacao')
+            .update({ 
+              dc_status: 'CANCELADO',
+              dc_comentario: '[ESTORNADO via Webhook Mercado Pago]'
+            })
+            .eq('id_transacao', tx.id_transacao);
+
+          if (tx.id_locacao) {
+            const { data: rental } = await supabase
+              .from('t_locacao')
+              .select('id_locacao, id_armario')
+              .eq('id_locacao', tx.id_locacao)
+              .maybeSingle();
+
+            if (rental) {
+              await supabase
+                .from('t_locacao')
+                .update({ id_status: 3 })
+                .eq('id_locacao', rental.id_locacao);
+
+              if (rental.id_armario) {
+                await supabase
+                  .from('t_armario')
+                  .update({ id_status: 2, id_usuario: null })
+                  .eq('id_armario', rental.id_armario);
+              }
+            }
+          }
+        }
+      }
+      return res.status(200).json({ received: true, status: 'refunded' });
+    }
+
     if (status !== 'approved') {
       console.log(`⚠️ Payment ID ${paymentId} is not approved yet (Status: ${status}). Ignoring DB update.`);
       return res.status(200).json({ received: true, status });
@@ -103,7 +152,7 @@ export default async function handler(req, res) {
         console.error('⚠️ Error checking existing transaction:', checkErr.message);
       }
       
-      if (existingTx) {
+      if (existingTx && ['CONCLUIDO', 'CONFLITO'].includes(existingTx.dc_status)) {
         console.log(`⚠️ Webhook already processed for correlationID=${correlationID} / chargeId=${chargeId}. Ignoring duplicate.`);
         return res.status(200).json({ received: true, duplicate: true });
       }
@@ -188,9 +237,7 @@ export default async function handler(req, res) {
         const { data: newRental } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
 
         if (newRental) {
-          const { error: updateErr } = await supabase.from('t_locacao').update({ id_status: 1 }).eq('id_locacao', rentalId);
-          if (updateErr) throw updateErr;
-
+          // Desativar locações antigas da carência ANTES de ativar a nova (evita erro de constraint uq_t_locacao_one_active_per_locker)
           const { data: oldRentals } = await supabase
             .from('t_locacao')
             .select('id_locacao')
@@ -204,6 +251,9 @@ export default async function handler(req, res) {
             await supabase.from('t_locacao').update({ id_status: 4 }).in('id_locacao', oldIds);
             console.log(`✅ Old grace period rentals terminated: [${oldIds.join(', ')}]`);
           }
+
+          const { error: updateErr } = await supabase.from('t_locacao').update({ id_status: 1 }).eq('id_locacao', rentalId);
+          if (updateErr) throw updateErr;
 
           const { data: lockerInfo } = await supabase.from('t_armario').select('cd_armario').eq('id_armario', newRental.id_armario).maybeSingle();
           const lockerDisplay = (lockerInfo?.cd_armario || newRental.id_armario).toString().padStart(3, '0');
@@ -219,7 +269,7 @@ export default async function handler(req, res) {
           console.log(`✅ Renewal confirmed: ${correlationID}`);
         }
       } else {
-        const rentalId = Number(correlationID);
+        const rentalId = parseInt(String(correlationID).split('_')[0], 10);
         const { data: rental } = await supabase
           .from('t_locacao')
           .select('id_usuario, id_armario')
@@ -260,6 +310,22 @@ export default async function handler(req, res) {
         }
 
         if (!paymentConflict) {
+          // Increment coupon usage if a coupon was used in this rental
+          try {
+            const { data: rentalRecord } = await supabase
+              .from('t_locacao')
+              .select('id_cupom')
+              .eq('id_locacao', rentalId)
+              .maybeSingle();
+
+            if (rentalRecord?.id_cupom) {
+              await supabase.rpc('increment_coupon_usage', { p_id_cupom: rentalRecord.id_cupom });
+              console.log(`✅ Coupon #${rentalRecord.id_cupom} usage incremented atomically`);
+            }
+          } catch (couponErr) {
+            console.error('Error incrementing coupon usage in webhook:', couponErr);
+          }
+
           console.log(`✅ Rental payment confirmed: ${correlationID}`);
         }
       }
@@ -310,9 +376,12 @@ export default async function handler(req, res) {
           const parts = correlationID.split('_');
           targetRentalId = parseInt(parts[1], 10);
           if (!transactionType) transactionType = 'Renovação de Contrato';
-        } else if (!isNaN(Number(correlationID))) {
-          targetRentalId = parseInt(correlationID, 10);
-          if (!transactionType) transactionType = 'Locação';
+        } else {
+          const parsedId = parseInt(String(correlationID).split('_')[0], 10);
+          if (!isNaN(parsedId)) {
+            targetRentalId = parsedId;
+            if (!transactionType) transactionType = 'Locação';
+          }
         }
 
         let userDetails = null;
@@ -365,7 +434,8 @@ export default async function handler(req, res) {
 
         if (!planType) {
           if (rentalDetails) {
-            planType = Number(rentalDetails.id_tipo) === 1 ? 'SEMESTRAL' : 'ANUAL';
+            const t = Number(rentalDetails.id_tipo);
+            planType = t === 3 ? 'MENSAL' : t === 4 ? 'TRIMESTRAL' : t === 2 ? 'ANUAL' : 'SEMESTRAL';
           } else {
             planType = val >= 100 ? 'ANUAL' : 'SEMESTRAL';
           }

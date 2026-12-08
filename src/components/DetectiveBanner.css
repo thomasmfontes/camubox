@@ -14,8 +14,13 @@
 
 @media (min-width: 769px) {
     .detective-pill-container {
-        left: calc(50% + 130px); /* Centralizado em relação à área de conteúdo (descontando 260px da sidebar) */
+        left: calc(50% + 140px); /* Centralizado em relação à área de conteúdo (descontando 280px da sidebar) */
         bottom: 28px;
+        transition: left 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    .main-layout.sidebar-collapsed .detective-pill-container {
+        left: 50%;
     }
 }
 

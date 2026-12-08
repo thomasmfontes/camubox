@@ -1,17 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
 const supabase = createClient(
-  process.env.SUPABASE_URL,
+  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
 export default async function handler(req, res) {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization');
-
+  // Restringir CORS e validar requisição
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
@@ -20,9 +15,32 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  // Validar autorização: apenas administradores podem visualizar extrato financeiro
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+
+  if (!token) {
+    return res.status(401).json({ error: 'Autenticação necessária' });
+  }
 
   try {
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authData?.user?.email) {
+      return res.status(401).json({ error: 'Sessão inválida ou expirada' });
+    }
+
+    const { data: dbUser, error: userError } = await supabase
+      .from('t_usuario')
+      .select('id_usuario, is_adm')
+      .ilike('dc_email', authData.user.email)
+      .maybeSingle();
+
+    if (userError || !dbUser?.is_adm) {
+      return res.status(403).json({ error: 'Acesso restrito para administradores' });
+    }
+
+    const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+
     if (accessToken && !accessToken.startsWith('sk_mock') && accessToken.trim() !== '') {
       console.log('Fetching live payments from Mercado Pago API...');
       const response = await fetch('https://api.mercadopago.com/v1/payments/search?status=approved&limit=100', {

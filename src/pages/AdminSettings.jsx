@@ -1,596 +1,501 @@
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { dbService } from '../services/supabaseClient';
-import {
-    Save,
-    Shield,
-    FileText,
-    DollarSign,
-    Settings as SettingsIcon,
-    Plus,
-    Trash2,
-    AlertCircle,
-    AlertTriangle,
-    CheckCircle2,
-    XCircle,
-    Users,
-    ChevronRight,
-    ChevronDown,
-    ChevronUp,
-    Calculator,
-    QrCode,
-    CreditCard,
-    Clock,
-    Info
-} from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import Toast from '../components/Toast';
-import LockerGuideModal from '../components/LockerGuideModal';
-import CustomSelect from '../components/CustomSelect';
 
-import './AdminSettings.css';
+import { SettingsNav, MobileSettingsHub, SETTINGS_TABS } from './admin-settings/components/SettingsNav';
+import { PricingSettings } from './admin-settings/components/PricingSettings';
+import { CouponsSettings } from './admin-settings/components/CouponsSettings';
+import { LeaguesSettings } from './admin-settings/components/LeaguesSettings';
+import { AdminTeamSettings } from './admin-settings/components/AdminTeamSettings';
+import { ContractSettings } from './admin-settings/components/ContractSettings';
+import { ActionConfirmModal } from './admin-settings/components/ActionConfirmModal';
+
+import './admin-settings/AdminSettings.css';
 
 const AdminSettings = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const tabParam = searchParams.get('tab');
+
+    // Detect if we are on desktop or mobile
+    const [isMobileScreen, setIsMobileScreen] = useState(() => {
+        return typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+    });
+
+    useEffect(() => {
+        const handleResize = () => {
+            setIsMobileScreen(window.innerWidth < 768);
+        };
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
+    // Active tab resolution:
+    // If param is valid, use it. Otherwise, on desktop default to 'pricing', on mobile default to null (Hub).
+    const activeTab = useMemo(() => {
+        const validIds = SETTINGS_TABS.map(t => t.id);
+        if (tabParam && validIds.includes(tabParam)) {
+            return tabParam;
+        }
+        return isMobileScreen ? null : 'pricing';
+    }, [tabParam, isMobileScreen]);
+
+    // Handle tab selection with correct history behavior
+    const handleSelectTab = useCallback((tabId) => {
+        if (isMobileScreen) {
+            // Mobile: Nível 1 (Hub) -> Nível 2 (Seção) usa PUSH para registrar no histórico
+            setSearchParams({ tab: tabId });
+        } else {
+            // Desktop: alternância de abas usa REPLACE para não poluir o histórico
+            setSearchParams({ tab: tabId }, { replace: true });
+        }
+    }, [isMobileScreen, setSearchParams]);
+
+    // Handle back button on mobile: Nível 2 (Seção) -> Nível 1 (Hub)
+    const handleMobileBackToHub = useCallback(() => {
+        // Se houver histórico anterior no navegador, volta no histórico nativo (evita loops)
+        if (window.history.state && window.history.state.idx > 0) {
+            navigate(-1);
+        } else {
+            setSearchParams({});
+        }
+    }, [navigate, setSearchParams]);
+
+    // System Config state
     const [config, setConfig] = useState({
-        vl_pequeno_semestral: 0,
-        vl_pequeno_anual: 0,
-        vl_grande_semestral: 0,
-        vl_grande_anual: 0,
+        vl_pequeno_mensal: 25,
+        vl_pequeno_trimestral: 45,
+        vl_pequeno_semestral: 70,
+        vl_pequeno_anual: 100,
+        vl_grande_mensal: 35,
+        vl_grande_trimestral: 65,
+        vl_grande_semestral: 100,
+        vl_grande_anual: 150,
+        pc_desconto_posicao_baixa: 25,
+        is_planos_curtos_habilitados: true,
         vl_taxa_troca: 20,
         nm_texto_contrato: ''
     });
 
+    // Domain states
+    const [coupons, setCoupons] = useState([]);
+    const [isLoadingCoupons, setIsLoadingCoupons] = useState(false);
+    const [isCreatingCoupon, setIsCreatingCoupon] = useState(false);
+
     const [admins, setAdmins] = useState([]);
-    const [newAdminEmail, setNewAdminEmail] = useState('');
     const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
+    const [isSubmittingAdmin, setIsSubmittingAdmin] = useState(false);
 
     const [leagues, setLeagues] = useState([]);
-    const [newLeagueName, setNewLeagueName] = useState('');
-    const [newLeaguePhone, setNewLeaguePhone] = useState('');
     const [isLoadingLeagues, setIsLoadingLeagues] = useState(false);
-    const [isLeaguesModalOpen, setIsLeaguesModalOpen] = useState(false);
-    const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+    const [isCreatingLeague, setIsCreatingLeague] = useState(false);
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoadingInitial, setIsLoadingInitial] = useState(true);
+    const [isSavingConfig, setIsSavingConfig] = useState(false);
 
-    // Modal State
-    const [modalConfig, setModalConfig] = useState({ 
-        isOpen: false, 
-        title: '', 
-        message: '', 
-        type: 'confirm', 
-        onConfirm: null 
-    });
-
+    // Toast State
     const [toast, setToast] = useState(null);
-
-    const [simValue, setSimValue] = useState(80);
-    const [simInstallments, setSimInstallments] = useState(1);
-    const [simPaymentMethod, setSimPaymentMethod] = useState('credit_card');
-    const [simMode, setSimMode] = useState('receber');
-
     const showToast = (message, type = 'success') => {
         setToast({ message, type });
     };
 
-    const showModal = (config) => {
-        setModalConfig({
-            isOpen: true,
-            title: config.title || 'Confirmação',
-            message: config.message || '',
-            type: config.type || 'confirm',
-            onConfirm: config.onConfirm || null
-        });
+    // Modal Confirmation State
+    const [confirmModal, setConfirmModal] = useState({
+        isOpen: false,
+        title: '',
+        message: '',
+        type: 'confirm',
+        confirmText: 'Confirmar',
+        onConfirm: null,
+        isProcessing: false
+    });
+
+    const closeConfirmModal = () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false, isProcessing: false }));
     };
 
-    const closeModal = () => {
-        setModalConfig(prev => ({ ...prev, isOpen: false }));
-    };
+    // Fetchers
+    const fetchConfig = useCallback(async () => {
+        const { data, error } = await dbService.settings.get();
+        if (!error && data) {
+            setConfig(prev => ({ ...prev, ...data }));
+        }
+    }, []);
 
-    const fetchAdmins = async () => {
+    const fetchAdmins = useCallback(async () => {
         setIsLoadingAdmins(true);
         const { data, error } = await dbService.users.getAdmins();
         if (!error && data) {
             setAdmins(data.map(u => ({
-                name: u.nm_usuario || 'Usuário',
-                email: u.dc_email,
-                role: 'Admin', // Default role for now
+                name: String(u.nm_usuario || 'Usuário'),
+                email: String(u.dc_email || ''),
+                role: 'Administrador',
                 id_usuario: u.id_usuario
             })));
         }
         setIsLoadingAdmins(false);
-    };
+    }, []);
 
-    const fetchLeagues = async () => {
+    const fetchLeagues = useCallback(async () => {
         setIsLoadingLeagues(true);
         const { data, error } = await dbService.leagues.getAll();
-        console.log('[DEBUG] Leagues raw data:', data);
         if (!error && data) {
             setLeagues(data.map(l => {
-                // Handle both object and array response from Supabase Join
                 const user = Array.isArray(l.t_usuario) ? l.t_usuario[0] : l.t_usuario;
+                const rawPhone = l.nr_telefone ?? user?.nr_celular ?? '';
                 return {
                     id: l.id_liga,
-                    name: l.nm_liga,
-                    phone: l.nr_telefone || user?.nr_celular || 'Sem Telefone'
+                    name: String(l.nm_liga || 'Liga sem nome'),
+                    phone: String(rawPhone || '')
                 };
             }));
         }
         setIsLoadingLeagues(false);
-    };
-
-    useEffect(() => {
-        const fetchConfig = async () => {
-            setIsLoading(true);
-            const { data, error } = await dbService.settings.get();
-            if (!error && data) {
-                setConfig(prev => ({ ...prev, ...data }));
-            }
-            setIsLoading(false);
-        };
-
-        fetchConfig();
-        fetchAdmins();
-        fetchLeagues();
     }, []);
 
-
-
-    const handleAddAdmin = async () => {
-        const email = newAdminEmail.trim();
-        if (!email) return;
-
-        // Validar formato de e-mail
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
-            showModal({
-                title: 'E-mail Inválido',
-                message: 'Por favor, insira um endereço de e-mail válido para continuar.',
-                type: 'error'
-            });
-            return;
+    const fetchCoupons = useCallback(async () => {
+        setIsLoadingCoupons(true);
+        const { data, error } = await dbService.coupons.getAll();
+        if (!error && data) {
+            setCoupons(data);
         }
+        setIsLoadingCoupons(false);
+    }, []);
 
-        setIsLoadingAdmins(true);
+    useEffect(() => {
+        const loadAll = async () => {
+            setIsLoadingInitial(true);
+            await Promise.all([
+                fetchConfig(),
+                fetchAdmins(),
+                fetchLeagues(),
+                fetchCoupons()
+            ]);
+            setIsLoadingInitial(false);
+        };
+        loadAll();
+    }, [fetchConfig, fetchAdmins, fetchLeagues, fetchCoupons]);
+
+    // Handlers: Pricing & Fees
+    const handleSavePricing = async (updatedPrices) => {
+        setIsSavingConfig(true);
         try {
-            // 1. Primeiro vamos verificar se o usuário existe no sistema
-            const { data: user, error: fetchError } = await dbService.users.getByEmail(email);
-            
-            if (fetchError || !user) {
-                showToast(`O e-mail ${email} ainda não está cadastrado no sistema.`, 'error');
-                return;
-            }
+            const merged = { ...config, ...updatedPrices };
+            const { error } = await dbService.settings.update(merged);
+            if (error) throw error;
 
-            // 2. Se existis, atualiza o status
-            const { error: updateError } = await dbService.users.updateAdminStatus(email, true);
-            
-            if (!updateError) {
-                setNewAdminEmail('');
-                await fetchAdmins();
-                showToast('Novo administrador adicionado com sucesso!');
-            } else {
-                throw updateError;
-            }
+            setConfig(merged);
+            showToast('Valores e taxas atualizados com sucesso!');
         } catch (err) {
-            showToast('Erro ao adicionar administrador: ' + err.message, 'error');
+            showToast(`Erro ao salvar valores: ${err.message}`, 'error');
         } finally {
-            setIsLoadingAdmins(false);
+            setIsSavingConfig(false);
         }
     };
 
-    const handleDeleteAdmin = async (email) => {
-        showModal({
-            title: 'Confirmar Remoção',
-            message: `Tem certeza que deseja remover o acesso administrativo de ${email}?`,
+    // Handlers: Coupons
+    const handleCreateCoupon = async (payload) => {
+        setIsCreatingCoupon(true);
+        try {
+            const { error } = await dbService.coupons.create({
+                ...payload,
+                is_ativo: true
+            });
+            if (error) throw error;
+
+            showToast(`Cupom ${payload.cd_codigo} criado com sucesso!`);
+            await fetchCoupons();
+            return true;
+        } catch (err) {
+            showToast(`Erro ao criar cupom: ${err.message}`, 'error');
+            return false;
+        } finally {
+            setIsCreatingCoupon(false);
+        }
+    };
+
+    const handleToggleCoupon = async (couponId, currentStatus) => {
+        try {
+            const nextStatus = !currentStatus;
+            const { error } = await dbService.coupons.update(couponId, { is_ativo: nextStatus });
+            if (error) throw error;
+
+            setCoupons(prev => prev.map(c => c.id_cupom === couponId ? { ...c, is_ativo: nextStatus } : c));
+            showToast(`Status do cupom atualizado para ${nextStatus ? 'Ativo' : 'Pausado'}.`);
+        } catch (err) {
+            showToast(`Erro ao atualizar cupom: ${err.message}`, 'error');
+        }
+    };
+
+    const handleDeleteCoupon = (couponId, couponCode) => {
+        setConfirmModal({
+            isOpen: true,
+            title: 'Excluir Cupom Promocional',
+            message: `Tem certeza que deseja excluir permanentemente o cupom "${couponCode}"? Esta ação não pode ser desfeita.`,
             type: 'confirm',
+            confirmText: 'Excluir Cupom',
             onConfirm: async () => {
-                setIsLoadingAdmins(true);
+                setConfirmModal(prev => ({ ...prev, isProcessing: true }));
+                try {
+                    const { error } = await dbService.coupons.delete(couponId);
+                    if (error) throw error;
+
+                    setCoupons(prev => prev.filter(c => c.id_cupom !== couponId));
+                    showToast(`Cupom "${couponCode}" excluído com sucesso!`);
+                    closeConfirmModal();
+                } catch (err) {
+                    showToast(`Erro ao excluir cupom: ${err.message}`, 'error');
+                    setConfirmModal(prev => ({ ...prev, isProcessing: false }));
+                }
+            }
+        });
+    };
+
+    // Handlers: Leagues
+    const handleCreateLeague = async (name, phone) => {
+        setIsCreatingLeague(true);
+        try {
+            const { error } = await dbService.leagues.create(name, null, phone);
+            if (error) throw error;
+
+            showToast(`Liga "${name}" cadastrada com sucesso!`);
+            await fetchLeagues();
+            return true;
+        } catch (err) {
+            showToast(`Erro ao cadastrar liga: ${err.message}`, 'error');
+            return false;
+        } finally {
+            setIsCreatingLeague(false);
+        }
+    };
+
+    const handleDeleteLeague = (leagueId, leagueName) => {
+        setConfirmModal({
+            isOpen: true,
+            title: 'Excluir Liga Acadêmica',
+            message: `Tem certeza que deseja remover a parceria com a liga "${leagueName}"?`,
+            type: 'confirm',
+            confirmText: 'Excluir Liga',
+            onConfirm: async () => {
+                setConfirmModal(prev => ({ ...prev, isProcessing: true }));
+                try {
+                    const { error } = await dbService.leagues.delete(leagueId);
+                    if (error) throw error;
+
+                    setLeagues(prev => prev.filter(l => l.id !== leagueId));
+                    showToast(`Liga "${leagueName}" removida com sucesso!`);
+                    closeConfirmModal();
+                } catch (err) {
+                    showToast(`Erro ao remover liga: ${err.message}`, 'error');
+                    setConfirmModal(prev => ({ ...prev, isProcessing: false }));
+                }
+            }
+        });
+    };
+
+    // Handlers: Admin Team
+    const handleAddAdmin = async (email) => {
+        setIsSubmittingAdmin(true);
+        try {
+            const { data: user, error: fetchError } = await dbService.users.getByEmail(email);
+            if (fetchError || !user) {
+                showToast(`O e-mail "${email}" não foi encontrado. O usuário precisa se cadastrar na CAMUBOX primeiro.`, 'error');
+                return false;
+            }
+
+            const { error: updateError } = await dbService.users.updateAdminStatus(email, true);
+            if (updateError) throw updateError;
+
+            showToast(`Permissões administrativas concedidas para ${email}!`);
+            await fetchAdmins();
+            return true;
+        } catch (err) {
+            showToast(`Erro ao adicionar administrador: ${err.message}`, 'error');
+            return false;
+        } finally {
+            setIsSubmittingAdmin(false);
+        }
+    };
+
+    const handleRemoveAdmin = (email) => {
+        setConfirmModal({
+            isOpen: true,
+            title: 'Revogar Acesso Administrativo',
+            message: `Tem certeza que deseja revogar o acesso administrativo de "${email}"? O usuário deixará de ter permissões de gestão no painel.`,
+            type: 'confirm',
+            confirmText: 'Revogar Acesso',
+            onConfirm: async () => {
+                setConfirmModal(prev => ({ ...prev, isProcessing: true }));
                 try {
                     const { error } = await dbService.users.updateAdminStatus(email, false);
-                    if (!error) {
-                        setAdmins(prev => prev.filter(a => a.email !== email));
-                        showToast('Acesso administrativo removido com sucesso!');
-                    } else {
-                        throw error;
-                    }
+                    if (error) throw error;
+
+                    setAdmins(prev => prev.filter(a => a.email !== email));
+                    showToast(`Acesso administrativo de "${email}" revogado com sucesso!`);
+                    closeConfirmModal();
                 } catch (err) {
-                    showToast('Erro ao remover acesso: ' + err.message, 'error');
-                } finally {
-                    setIsLoadingAdmins(false);
+                    showToast(`Erro ao revogar acesso: ${err.message}`, 'error');
+                    setConfirmModal(prev => ({ ...prev, isProcessing: false }));
                 }
             }
         });
     };
 
-    const handleAddLeague = async () => {
-        const name = newLeagueName.trim();
-        const phone = newLeaguePhone.trim();
-        
-        if (!name) return;
-
-        setIsLoadingLeagues(true);
+    // Handlers: Digital Contract
+    const handleSaveContract = async (newText) => {
+        setIsSavingConfig(true);
         try {
-            // Criar a liga com telefone próprio e sem presidente
-            const { error: createError } = await dbService.leagues.create(name, null, phone);
-            
-            if (!createError) {
-                setNewLeagueName('');
-                setNewLeaguePhone('');
-                await fetchLeagues();
-                showToast(`Liga "${name}" criada com sucesso!`);
-            } else {
-                throw createError;
-            }
+            const merged = { ...config, nm_texto_contrato: newText };
+            const { error } = await dbService.settings.update(merged);
+            if (error) throw error;
+
+            setConfig(merged);
+            showToast('Termos do contrato digital salvos com sucesso!');
         } catch (err) {
-            showToast('Erro ao criar liga: ' + err.message, 'error');
+            showToast(`Erro ao salvar contrato: ${err.message}`, 'error');
         } finally {
-            setIsLoadingLeagues(false);
+            setIsSavingConfig(false);
         }
     };
 
-    const handleDeleteLeague = async (id, name) => {
-        showModal({
-            title: 'Confirmar Exclusão',
-            message: `Tem certeza que deseja excluir a liga "${name}"?`,
-            type: 'confirm',
-            onConfirm: async () => {
-                setIsLoadingLeagues(true);
-                try {
-                    const { error } = await dbService.leagues.delete(id);
-                    if (!error) {
-                        await fetchLeagues();
-                        showToast('Liga removida com sucesso!');
-                    } else {
-                        throw error;
-                    }
-                } catch (err) {
-                    showToast('Erro ao remover liga: ' + err.message, 'error');
-                } finally {
-                    setIsLoadingLeagues(false);
-                }
-            }
-        });
-    };
+    // Resumo para badges de navegação
+    const navCounts = useMemo(() => ({
+        coupons: coupons.filter(c => c.is_ativo).length,
+        leagues: leagues.length,
+        team: admins.length
+    }), [coupons, leagues, admins]);
 
-    const handleSave = async (sectionLabel) => {
-        setIsLoading(true);
-        const { error } = await dbService.settings.update(config);
-        if (!error) {
-            showToast(`Configurações de ${sectionLabel} salvas com sucesso!`);
-        } else {
-            showToast(`Erro ao salvar: ${error.message}`, 'error');
+    // Renderizador exclusivo do conteúdo da categoria ativa
+    const renderActiveTabContent = () => {
+        switch (activeTab) {
+            case 'pricing':
+                return (
+                    <PricingSettings
+                        config={config}
+                        onSave={handleSavePricing}
+                        isSaving={isSavingConfig}
+                    />
+                );
+            case 'coupons':
+                return (
+                    <CouponsSettings
+                        coupons={coupons}
+                        isLoading={isLoadingCoupons}
+                        onCreateCoupon={handleCreateCoupon}
+                        onToggleCoupon={handleToggleCoupon}
+                        onDeleteCoupon={handleDeleteCoupon}
+                        isCreating={isCreatingCoupon}
+                    />
+                );
+            case 'leagues':
+                return (
+                    <LeaguesSettings
+                        leagues={leagues}
+                        isLoading={isLoadingLeagues}
+                        onCreateLeague={handleCreateLeague}
+                        onDeleteLeague={handleDeleteLeague}
+                        isCreating={isCreatingLeague}
+                    />
+                );
+            case 'team':
+                return (
+                    <AdminTeamSettings
+                        admins={admins}
+                        isLoading={isLoadingAdmins}
+                        onAddAdmin={handleAddAdmin}
+                        onRemoveAdmin={handleRemoveAdmin}
+                        isSubmitting={isSubmittingAdmin}
+                    />
+                );
+            case 'contract':
+                return (
+                    <ContractSettings
+                        contractText={config.nm_texto_contrato}
+                        onSave={handleSaveContract}
+                        isSaving={isSavingConfig}
+                    />
+                );
+            default:
+                return null;
         }
-        setIsLoading(false);
-    };
-
-    const updateConfig = (field, value) => {
-        setConfig(prev => ({ ...prev, [field]: value }));
     };
 
     return (
         <div className="admin-settings-container">
-            <header className="page-header">
-                <div className="header-text">
-                    <h1>Configurações do Sistema</h1>
-                    <p>Controle de taxas, regras de negócio e acessos administrativos.</p>
-                </div>
+            <header className="settings-page-header">
+                <h1 className="settings-page-title">Configurações do Sistema</h1>
+                <p className="settings-page-subtitle">
+                    Central administrativa de precificação, campanhas promocionais, parcerias e acessos.
+                </p>
             </header>
 
-            {isLoading ? (
-                <div className="loading-state-wrapper">
-                    <div className="loading-spinner"></div>
-                    <span>Sincronizando configurações...</span>
+            {isLoadingInitial ? (
+                <div className="settings-loading-wrapper">
+                    <div className="spinner-primary" aria-hidden="true" />
+                    <span>Sincronizando Central de Configurações...</span>
                 </div>
-            ) : (
-                <div className="settings-modern-grid">
-                    {/* CARD 1: Valores de Locação */}
-                    <section className="settings-modern-card glass">
-                        <div className="card-header-premium">
-                            <div className="header-title-bundle">
-                                <span className="icon-wrapper gold">
-                                    <DollarSign size={20} />
-                                </span>
-                                <h3>Valores de Locação</h3>
-                            </div>
-                        </div>
-                        <div className="card-content-premium">
-                            <div className="settings-input-row">
-                                <div className="settings-field">
-                                    <label>Armário Pequeno (Semestral)</label>
-                                    <div className="premium-input-box">
-                                        <span className="currency">R$</span>
-                                        <input type="number" value={config.vl_pequeno_semestral} onChange={e => updateConfig('vl_pequeno_semestral', e.target.value)} />
-                                    </div>
-                                </div>
-                                <div className="settings-field">
-                                    <label>Armário Pequeno (Anual)</label>
-                                    <div className="premium-input-box">
-                                        <span className="currency">R$</span>
-                                        <input type="number" value={config.vl_pequeno_anual} onChange={e => updateConfig('vl_pequeno_anual', e.target.value)} />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="settings-input-row">
-                                <div className="settings-field">
-                                    <label>Armário Grande (Semestral)</label>
-                                    <div className="premium-input-box">
-                                        <span className="currency">R$</span>
-                                        <input type="number" value={config.vl_grande_semestral} onChange={e => updateConfig('vl_grande_semestral', e.target.value)} />
-                                    </div>
-                                </div>
-                                <div className="settings-field">
-                                    <label>Armário Grande (Anual)</label>
-                                    <div className="premium-input-box">
-                                        <span className="currency">R$</span>
-                                        <input type="number" value={config.vl_grande_anual} onChange={e => updateConfig('vl_grande_anual', e.target.value)} />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="settings-field">
-                                <label>Taxa de Troca de Armário</label>
-                                <div className="premium-input-box">
-                                    <span className="currency">R$</span>
-                                    <input type="number" value={config.vl_taxa_troca} onChange={e => updateConfig('vl_taxa_troca', e.target.value)} />
-                                </div>
-                            </div>
-                            <button className="premium-save-btn" style={{ width: '100%', height: '48px', marginTop: '1rem', borderRadius: '12px' }} onClick={() => handleSave('Valores')}>
-                                <Save size={18} />
-                                <span>Salvar Valores</span>
+            ) : isMobileScreen ? (
+                /* EXPERIÊNCIA MOBILE RIGOROSA EM 2 NÍVEIS (ZERO SOBREPOSIÇÃO NO JSX) */
+                !activeTab ? (
+                    /* NÍVEL 1: Hub com as 5 categorias */
+                    <MobileSettingsHub
+                        onSelectTab={handleSelectTab}
+                        counts={navCounts}
+                    />
+                ) : (
+                    /* NÍVEL 2: Conteúdo exclusivo da categoria selecionada (SEM SettingsNav no JSX) */
+                    <div className="mobile-category-view">
+                        <div className="mobile-back-bar">
+                            <button
+                                type="button"
+                                className="btn-mobile-back"
+                                onClick={handleMobileBackToHub}
+                                aria-label="Voltar para a lista de categorias"
+                            >
+                                <ChevronLeft size={18} />
+                                <span>Voltar para Configurações</span>
                             </button>
                         </div>
-                    </section>
-
-                    <section className="settings-modern-card glass">
-                        <div className="card-header-premium">
-                            <div className="header-title-bundle">
-                                <span className="icon-wrapper primary">
-                                    <Users size={20} />
-                                </span>
-                                <h3>Ligas Acadêmicas</h3>
-                            </div>
-                        </div>
-
-                        <div className="card-content-premium">
-                            <div className="leagues-summary-card">
-                                <div className="summary-info">
-                                    <label>Total de Ligas</label>
-                                    <p><strong>{leagues.length}</strong></p>
-                                </div>
-                                <button className="btn-view-leagues" onClick={() => setIsLeaguesModalOpen(true)}>
-                                    Ver Todas <ChevronRight size={16} />
-                                </button>
-                            </div>
-
-                            <div className="premium-form-section" style={{ borderTop: '1px solid rgba(0, 61, 43, 0.05)', paddingTop: '2rem' }}>
-                                <h4 className="section-subtitle-premium">Cadastrar Nova Liga</h4>
-                                
-                                <div className="premium-form-grid" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                                    <div className="settings-field">
-                                        <label>Nome da Liga Acadêmica</label>
-                                        <div className="premium-input-box" style={{ paddingLeft: '1rem' }}>
-                                            <input
-                                                type="text"
-                                                placeholder="Ex: Liga de Anatomia Aplicada..."
-                                                value={newLeagueName}
-                                                onChange={e => setNewLeagueName(e.target.value)}
-                                                className="premium-form-input"
-                                                style={{ background: 'transparent', border: 'none', width: '100%', height: '48px', outline: 'none', color: 'var(--text-main)', fontSize: '0.95rem' }}
-                                            />
-                                        </div>
-                                    </div>
-
-
-
-                                    <div className="settings-field">
-                                        <label>Contato (Telefone / WhatsApp)</label>
-                                        <div className="integrated-input-group" style={{ width: '100%', height: '52px' }}>
-                                            <input
-                                                type="text"
-                                                placeholder="Ex: (11) 99999-9999"
-                                                value={newLeaguePhone}
-                                                onChange={e => setNewLeaguePhone(e.target.value)}
-                                                onKeyPress={e => e.key === 'Enter' && handleAddLeague()}
-                                                style={{ fontSize: '0.95rem' }}
-                                            />
-                                            <button 
-                                                className="integrated-add-btn" 
-                                                onClick={handleAddLeague} 
-                                                disabled={isLoadingLeagues || !newLeagueName.trim()}
-                                            >
-                                                {isLoadingLeagues ? <div className="spinner-mini-white"></div> : <><Plus size={18} /> <span className="btn-label-desktop" style={{ marginLeft: '6px' }}>Cadastrar</span></>}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* CARD 4: Administradores */}
-                    <section className="settings-modern-card glass">
-                        <div className="card-header-premium">
-                            <div className="header-title-bundle">
-                                <span className="icon-wrapper grey">
-                                    <Shield size={20} />
-                                </span>
-                                <h3>Equipe Administrativa</h3>
-                            </div>
-                        </div>
-                        <div className="card-content-premium">
-                            <div className="leagues-summary-card">
-                                <div className="summary-info">
-                                    <label>Total de Administradores</label>
-                                    <p><strong>{admins.length}</strong></p>
-                                </div>
-                                <button className="btn-view-leagues" onClick={() => setIsAdminModalOpen(true)}>
-                                    Ver Todos <ChevronRight size={16} />
-                                </button>
-                            </div>
-
-                            <div className="premium-form-section" style={{ marginTop: '2rem', borderTop: '1px solid rgba(0, 61, 43, 0.05)', paddingTop: '1.5rem' }}>
-                                <h4 className="section-subtitle-premium">Convidar Administrador</h4>
-                                <div className="settings-field">
-                                    <label>Novo Administrador (E-mail)</label>
-                                    <div className="integrated-input-group" style={{ width: '100%', height: '52px' }}>
-                                        <input
-                                            type="email"
-                                            placeholder="E-mail do novo administrador..."
-                                            value={newAdminEmail}
-                                            onChange={e => setNewAdminEmail(e.target.value)}
-                                            onKeyPress={e => e.key === 'Enter' && handleAddAdmin()}
-                                            style={{ fontSize: '0.95rem' }}
-                                        />
-                                        <button 
-                                            className="integrated-add-btn" 
-                                            onClick={handleAddAdmin} 
-                                            disabled={isLoadingAdmins || !newAdminEmail.trim()}
-                                        >
-                                            {isLoadingAdmins ? <div className="spinner-mini-white"></div> : <><Plus size={18} /> <span className="btn-label-desktop" style={{ marginLeft: '6px' }}>Adicionar</span></>}
-                                        </button>
-                                    </div>
-                                    <p className="field-hint" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px', paddingLeft: '4px' }}>
-                                        O usuário receberá permissões totais de acesso ao painel admin.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-
-                    {/* CARD 5: Contrato */}
-                    <section className="settings-modern-card glass">
-                        <div className="card-header-premium">
-                            <div className="header-title-bundle">
-                                <span className="icon-wrapper gold">
-                                    <FileText size={20} />
-                                </span>
-                                <h3>Termos do Contrato Digital</h3>
-                            </div>
-                        </div>
-                        <div className="card-content-premium">
-                            <div className="premium-info-alert">
-                                <AlertCircle size={18} />
-                                <p>Este texto é exibido e aceito digitalmente por todos os alunos antes do pagamento.</p>
-                            </div>
-                            <textarea
-                                className="premium-textarea"
-                                value={config.nm_texto_contrato || ''}
-                                onChange={e => updateConfig('nm_texto_contrato', e.target.value)}
-                                placeholder="Digite aqui os termos do contrato..."
-                            />
-                            <button className="premium-save-btn" onClick={() => handleSave('Contrato')}>
-                                <Save size={18} />
-                                <span>Salvar Contrato</span>
-                            </button>
-                        </div>
-                    </section>
-                </div>
-            )}
-
-            <LockerGuideModal 
-                isOpen={isLeaguesModalOpen} 
-                onClose={() => setIsLeaguesModalOpen(false)} 
-                title="Ligas Acadêmicas"
-            >
-                <div className="leagues-modal-list">
-                    {leagues.length > 0 ? (
-                        leagues.map((league) => (
-                            <div key={league.id} className="league-item-premium modal-item">
-                                <div className="league-avatar">
-                                    {league.name.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="league-info">
-                                    <div className="league-name-row">
-                                        <strong>{league.name}</strong>
-                                    </div>
-                                    <p>Contato: {league.phone}</p>
-                                </div>
-                                <button 
-                                    className="btn-delete-league"
-                                    onClick={() => handleDeleteLeague(league.id, league.name)}
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="empty-leagues modal-empty">
-                            <Users size={48} />
-                            <p>Nenhuma liga cadastrada.</p>
-                        </div>
-                    )}
-                </div>
-            </LockerGuideModal>
-
-            <LockerGuideModal 
-                isOpen={isAdminModalOpen} 
-                onClose={() => setIsAdminModalOpen(false)} 
-                title="Equipe Administrativa"
-            >
-                <div className="leagues-modal-list">
-                    {admins.length > 0 ? (
-                        admins.map((admin) => (
-                            <div key={admin.email} className="league-item-premium modal-item">
-                                <div className="league-avatar">
-                                    {admin.name.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="league-info">
-                                    <div className="league-name-row">
-                                        <strong>{admin.name}</strong>
-                                    </div>
-                                    <p>{admin.email}</p>
-                                </div>
-                                <button 
-                                    className="btn-delete-league" 
-                                    onClick={() => handleDeleteAdmin(admin.email)}
-                                    title="Remover Acesso"
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="empty-admin-list-premium modal-empty">
-                            <Shield size={48} />
-                            <p>Nenhum administrador cadastrado.</p>
-                        </div>
-                    )}
-                </div>
-            </LockerGuideModal>
-
-            {/* Modal de Ação Customizado */}
-            {modalConfig.isOpen && (
-                <div className="action-modal-overlay">
-                    <div className="action-modal-card">
-                        <div className={`modal-icon-container ${modalConfig.type}`}>
-                            {modalConfig.type === 'confirm' && <AlertTriangle size={32} />}
-                            {modalConfig.type === 'success' && <CheckCircle2 size={32} />}
-                            {modalConfig.type === 'error' && <XCircle size={32} />}
-                        </div>
-                        
-                        <h3>{modalConfig.title}</h3>
-                        <p>{modalConfig.message}</p>
-                        
-                        <div className="modal-footer-actions">
-                            {modalConfig.type === 'confirm' ? (
-                                <>
-                                    <button className="modal-btn-cancel" onClick={closeModal}>Cancelar</button>
-                                    <button className="modal-btn-confirm" onClick={() => {
-                                        if (modalConfig.onConfirm) modalConfig.onConfirm();
-                                        closeModal();
-                                    }}>Confirmar</button>
-                                </>
-                            ) : (
-                                <button className="modal-btn-primary" onClick={closeModal}>Entendido</button>
-                            )}
-                        </div>
+                        <main className="settings-content-panel" id={`panel-${activeTab}`} role="tabpanel">
+                            {renderActiveTabContent()}
+                        </main>
                     </div>
+                )
+            ) : (
+                /* EXPERIÊNCIA DESKTOP & TABLET: Menu lateral + Painel de conteúdo */
+                <div className="settings-master-layout">
+                    <SettingsNav
+                        activeTab={activeTab}
+                        onSelectTab={handleSelectTab}
+                        counts={navCounts}
+                    />
+
+                    <main className="settings-content-panel" id={`panel-${activeTab}`} role="tabpanel">
+                        {renderActiveTabContent()}
+                    </main>
                 </div>
             )}
 
+            {/* Modal de Confirmação para Ações Sensíveis */}
+            <ActionConfirmModal
+                isOpen={confirmModal.isOpen}
+                title={confirmModal.title}
+                message={confirmModal.message}
+                type={confirmModal.type}
+                confirmText={confirmModal.confirmText}
+                onConfirm={confirmModal.onConfirm}
+                onClose={closeConfirmModal}
+                isProcessing={confirmModal.isProcessing}
+            />
+
+            {/* Notificações Toast */}
             {toast && (
-                <Toast 
-                    message={toast.message} 
-                    type={toast.type} 
-                    onClose={() => setToast(null)} 
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
                 />
             )}
         </div>

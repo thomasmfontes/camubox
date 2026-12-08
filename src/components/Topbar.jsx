@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Bell, User, Menu, X, Trash2, Check, AlertTriangle, Loader2 } from 'lucide-react';
+import { Bell, User, PanelLeftClose, PanelLeftOpen, Menu, X, Trash2, Check, AlertTriangle, Loader2 } from 'lucide-react';
 import './Topbar.css';
 import { dbService } from '../services/supabaseClient';
 import { requestFirebaseToken } from '../services/firebase';
 
-const Topbar = ({ user, onMenuToggle }) => {
+const Topbar = ({ user, onMenuToggle, isCollapsed = false }) => {
+
+
+
+
+
     const [showNotifications, setShowNotifications] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
     const [notifications, setNotifications] = useState([]);
@@ -143,10 +148,18 @@ const Topbar = ({ user, onMenuToggle }) => {
     };
 
     return (
-        <header className="topbar">
+        <header className={`topbar ${isCollapsed ? 'sidebar-collapsed' : ''}`}>
             <div className="topbar-left">
-                <button className="mobile-menu-btn" onClick={onMenuToggle}>
-                    <Menu size={24} />
+                <button 
+                    className={`menu-toggle-btn ${isCollapsed ? 'is-collapsed' : ''}`} 
+                    onClick={onMenuToggle}
+                    title={isCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+                    aria-label="Menu"
+                >
+                    <span className="icon-mobile"><Menu size={24} /></span>
+                    <span className="icon-desktop">
+                        {isCollapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+                    </span>
                 </button>
             </div>
 
@@ -231,11 +244,11 @@ const Topbar = ({ user, onMenuToggle }) => {
 
                 <div className="user-profile-simple">
                     <div className="user-info">
-                        <span className="user-name">{user?.name || 'Thomas Oliveira'}</span>
+                        <span className="user-name">{user?.name || (user?.email ? user.email.split('@')[0] : 'Aluno')}</span>
                         <span className="user-role">{user?.isAdmin ? 'Administrador' : 'Aluno'}</span>
                     </div>
                     <div className="avatar-circle">
-                        {user?.name ? user.name.charAt(0).toUpperCase() : 'T'}
+                        {user?.name ? user.name.charAt(0).toUpperCase() : (user?.email ? user.email.charAt(0).toUpperCase() : 'U')}
                     </div>
                 </div>
             </div>

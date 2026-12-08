@@ -1,0 +1,190 @@
+/* True Commercial Ad Banner (LG Style Real Graphics) */
+.camubox-commercial-banner {
+    position: relative;
+    width: 100%;
+    margin: 0 0 24px 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #02120b;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    user-select: none;
+    box-sizing: border-box;
+    cursor: grab;
+}
+
+.camubox-commercial-banner:active {
+    cursor: grabbing;
+}
+
+.commercial-banner-track {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    will-change: transform;
+    touch-action: pan-y;
+    transition: none;
+}
+
+.commercial-banner-track.is-animating {
+    transition: transform 0.45s cubic-bezier(0.25, 1, 0.5, 1) !important;
+}
+
+.commercial-banner-track.is-dragging {
+    transition: none !important;
+}
+
+.commercial-banner-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    overflow: hidden;
+    border-radius: 16px;
+    background: #02120b;
+}
+
+.banner-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 360;
+}
+
+.banner-real-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 16px;
+    pointer-events: none;
+    -webkit-user-drag: none;
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.camubox-commercial-banner:hover .banner-real-img {
+    transform: scale(1.008);
+}
+
+/* Navigation Arrows - Only visible on hover in desktop */
+.banner-arrow-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%) scale(0.92);
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 25;
+}
+
+.banner-arrow-btn.prev {
+    left: 18px;
+}
+
+.banner-arrow-btn.next {
+    right: 18px;
+}
+
+.camubox-commercial-banner:hover .banner-arrow-btn {
+    opacity: 0.85;
+    pointer-events: auto;
+    transform: translateY(-50%) scale(1);
+}
+
+.banner-arrow-btn:hover {
+    opacity: 1 !important;
+    background: rgba(0, 0, 0, 0.85);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: translateY(-50%) scale(1.1) !important;
+}
+
+.banner-arrow-btn:active {
+    transform: translateY(-50%) scale(0.96) !important;
+}
+
+/* LG-Style Segmented Dash Indicators */
+.banner-segmented-controls {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(8px);
+    pointer-events: auto;
+}
+
+.dash-segment {
+    width: 30px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.35);
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dash-segment.active {
+    width: 48px;
+    background: #10b981;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+}
+
+
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .camubox-commercial-banner {
+        width: 100%;
+        border-radius: 14px;
+        margin-bottom: 16px;
+    }
+
+    .banner-picture {
+        aspect-ratio: 600 / 340;
+    }
+
+    .banner-real-img {
+        border-radius: 14px;
+    }
+
+    .commercial-banner-slide {
+        border-radius: 14px;
+    }
+
+    .banner-arrow-btn {
+        display: none; /* Hide arrows on touch devices */
+    }
+
+    .banner-segmented-controls {
+        bottom: 8px;
+        gap: 6px;
+    }
+
+    .dash-segment {
+        width: 22px;
+        height: 2.5px;
+    }
+
+    .dash-segment.active {
+        width: 36px;
+    }
+}

@@ -8,13 +8,19 @@
 
 .content-area {
     flex: 1;
-    margin-left: 260px;
-    /* Width of sidebar */
+    margin-left: 280px;
     display: flex;
     flex-direction: column;
     padding-top: 70px; /* Space for fixed Topbar */
     min-width: 0;
-    max-width: calc(100% - 260px);
+    max-width: calc(100% - 280px);
+    transition: margin-left 0.3s cubic-bezier(0.25, 1, 0.5, 1), max-width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    will-change: margin-left, max-width;
+}
+
+.content-area.sidebar-collapsed {
+    margin-left: 0;
+    max-width: 100%;
 }
 
 .page-content {
@@ -24,7 +30,8 @@
 }
 
 @media (max-width: 768px) {
-    .content-area {
+    .content-area,
+    .content-area.sidebar-collapsed {
         margin-left: 0;
         max-width: 100%;
         width: 100%;
@@ -41,28 +48,29 @@
     }
 
     .content-area.background-locked {
-        pointer-events: none; /* Block clicks on background */
-        touch-action: none; /* Block swipes on background */
+        pointer-events: none;
+        touch-action: none;
         user-select: none;
     }
 }
 
-/* Mobile Overlay for Sidebar */
+/* Mobile Overlay for Sidebar with native fade-in and fade-out */
 .mobile-overlay {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 20, 15, 0.6); /* Deeper green tint */
-    backdrop-filter: blur(6px); /* Premium blur */
+    background-color: rgba(0, 20, 15, 0.6);
+    backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    z-index: 1500; /* Sidebar is 2000 */
+    z-index: 1500;
     opacity: 0;
-    animation: fadeInOverlay 0.4s cubic-bezier(0.165, 0.84, 0.44, 1) forwards;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-@keyframes fadeInOverlay {
-    from { opacity: 0; }
-    to { opacity: 1; }
+.mobile-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
 }

@@ -1,30 +1,22 @@
 /* eslint-disable no-undef */
-import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { clientsClaim } from 'workbox-core';
+import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
+import { registerRoute, NavigationRoute } from 'workbox-routing';
+
+clientsClaim();
 
 // Precaching automático do Vite PWA
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// --- INÍCIO LÓGICA FIREBASE ---
-if (typeof importScripts === 'function') {
-  try {
-    importScripts('https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js');
-    importScripts('https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js');
+// Suporte para navegação SPA offline (evita tela de erro de rede ao recarregar rotas internas offline)
+const navigationHandler = createHandlerBoundToURL('/index.html');
+const navigationRoute = new NavigationRoute(navigationHandler, {
+  denylist: [/^\/api\//]
+});
+registerRoute(navigationRoute);
 
-    firebase.initializeApp({
-      messagingSenderId: "399118885219",
-      apiKey: "AIzaSyBFH3kTferNsJQTmn6LQIAm87SwYlRxpAM",
-      projectId: "camubox-f19b4",
-      appId: "1:399118885219:web:d5b8c6c09e384d5668b356"
-    });
-  } catch (err) {
-    console.warn('[SW] Failed to load firebase scripts:', err);
-  }
-}
-
-// const messaging = firebase.messaging();
-
-// Interceptação nativa ultra-robusta (Garante que a notificação apareça com os ícones corretos)
+// Interceptação nativa ultra-robusta de notificações push (FCM)
 self.addEventListener('push', (event) => {
   console.log('[SW] Push received!', event);
   let payload = {};
@@ -77,7 +69,7 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-// --- FIM LÓGICA FIREBASE ---
+
 
 // Lógica de atualização automática (skipWaiting)
 self.addEventListener('message', (event) => {

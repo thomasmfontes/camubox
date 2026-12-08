@@ -43,10 +43,12 @@ const UserMyLockers = ({ user }) => {
                 const formatted = rentalsRes.data
                     .filter(r => r.id_status_locacao === 1)
                     .map(r => {
-                        const [sY, sM, sD] = r.dt_inicio.split('-').map(Number);
+                        const startParts = (r.dt_inicio || '').split('-').map(Number);
+                        const [sY, sM, sD] = startParts.length === 3 ? startParts : [new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate()];
                         const start = new Date(sY, sM - 1, sD);
 
-                        const [eY, eM, eD] = r.dt_termino.split('-').map(Number);
+                        const expiryParts = (r.dt_termino || '').split('-').map(Number);
+                        const [eY, eM, eD] = expiryParts.length === 3 ? expiryParts : [new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate()];
                         const expiry = new Date(eY, eM - 1, eD);
 
                         const today = new Date();
@@ -400,9 +402,14 @@ const UserMyLockers = ({ user }) => {
                                             </div>
                                             <div className="locker-titles">
                                                 <span className="locker-id">Armário #{locker.lockerNumber}</span>
-                                                <span className={`status-tag ${locker.isExpired ? 'encerrada' : 'ativa'}`}>
-                                                    {locker.isExpired ? 'ENCERRADA' : 'ATIVA'}
-                                                </span>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                    <span className={`status-tag ${locker.isExpired ? 'encerrada' : 'ativa'}`}>
+                                                        {locker.isExpired ? 'ENCERRADA' : 'ATIVA'}
+                                                    </span>
+                                                    <span className="status-tag plan-tag">
+                                                        {locker.planName}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                         <div className="locker-specs">

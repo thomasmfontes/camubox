@@ -23,12 +23,14 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Supabase server configuration missing' });
   }
 
-  const { lockerId, typeId, previousRentalId, paymentMethod } = req.body || {};
+  const { lockerId, typeId, previousRentalId, paymentMethod, couponId, discountAmount } = req.body || {};
   const numericLockerId = Number(lockerId);
   const numericTypeId = Number(typeId);
   const numericPreviousRentalId = previousRentalId ? Number(previousRentalId) : null;
+  const numericCouponId = couponId ? Number(couponId) : null;
+  const numericDiscount = discountAmount ? Number(discountAmount) : 0;
 
-  if (!Number.isInteger(numericLockerId) || ![1, 2].includes(numericTypeId)) {
+  if (!Number.isInteger(numericLockerId) || ![1, 2, 3, 4].includes(numericTypeId)) {
     return res.status(400).json({ error: 'Invalid reservation data' });
   }
 
@@ -77,6 +79,47 @@ export default async function handler(req, res) {
         });
       }
       throw error;
+    }
+
+    // Synchronize exact duration, plan type, and coupon on the reservation row
+    if (data?.id_locacao) {
+      let dtTermino;
+      const now = new Date();
+      if (numericTypeId === 3) {
+        // Mensal (30 dias)
+        const d = new Date(now);
+        d.setDate(d.getDate() + 30);
+        dtTermino = d.toISOString().split('T')[0];
+      } else if (numericTypeId === 4) {
+        // Trimestral (90 dias)
+        const d = new Date(now);
+        d.setDate(d.getDate() + 90);
+        dtTermino = d.toISOString().split('T')[0];
+      } else if (numericTypeId === 2) {
+        // Anual (1 ano)
+        const d = new Date(now);
+        d.setFullYear(d.getFullYear() + 1);
+        dtTermino = d.toISOString().split('T')[0];
+      } else {
+        // Semestral (6 meses)
+        const d = new Date(now);
+        d.setMonth(d.getMonth() + 6);
+        dtTermino = d.toISOString().split('T')[0];
+      }
+
+      const updatePayload = {
+        id_tipo: numericTypeId,
+        dt_termino: dtTermino
+      };
+      if (numericCouponId) {
+        updatePayload.id_cupom = numericCouponId;
+        updatePayload.vl_desconto_aplicado = numericDiscount;
+      }
+
+      await supabase
+        .from('t_locacao')
+        .update(updatePayload)
+        .eq('id_locacao', data.id_locacao);
     }
 
     return res.status(200).json({ reservation: data });

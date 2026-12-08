@@ -664,47 +664,232 @@ body.drawer-open-locked {
     letter-spacing: -0.02em;
 }
 
+/* CAMUBOX Unified Action Modal Styles */
+.action-modal-overlay,
 .finance-resolution-overlay {
     position: fixed;
     inset: 0;
     z-index: 5000;
     padding: 1rem;
     background: rgba(0, 43, 31, 0.55);
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(16px);
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
+.action-modal-card,
 .finance-resolution-modal {
-    width: min(420px, 100%);
-    padding: 2rem;
+    width: min(420px, 94vw);
+    padding: 2.25rem 2rem;
     border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 24px 60px rgba(0, 43, 31, 0.24);
+    background: #ffffff;
+    box-shadow: 0 20px 45px rgba(0, 43, 31, 0.22);
+    border: 1px solid var(--border, #e2e8f0);
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
 }
 
+.modal-icon-container,
 .finance-resolution-icon {
     width: 64px;
     height: 64px;
-    margin: 0 auto 1.25rem;
+    margin: 0 auto 1.15rem;
     border-radius: 50%;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
-.finance-resolution-icon.confirm { background: #ecfdf5; color: #047857; }
-.finance-resolution-icon.cancel { background: #fef2f2; color: #dc2626; }
-.finance-resolution-modal h2 { margin: 0 0 0.5rem; color: var(--primary); font-size: 1.25rem; }
-.finance-resolution-modal p { margin: 0 0 1.5rem; color: var(--text-muted); line-height: 1.55; }
-.finance-resolution-modal p strong { color: var(--text-main); }
-.finance-resolution-actions { display: flex; gap: 0.75rem; }
-.finance-resolution-actions button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
-.finance-resolution-actions .secondary { background: #f4f7f6; color: var(--text-muted); }
-.finance-resolution-actions .confirm { background: var(--primary); color: #fff; }
-.finance-resolution-actions .cancel { background: #dc2626; color: #fff; }
-.finance-resolution-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+.modal-icon-container.confirm,
+.finance-resolution-icon.confirm { 
+    background: #fff7ed; 
+    color: #f97316; 
+}
+
+.modal-icon-container.success,
+.finance-resolution-icon.success { 
+    background: #f0fdf4; 
+    color: #22c55e; 
+}
+
+.modal-icon-container.error,
+.finance-resolution-icon.cancel { 
+    background: #fef2f2; 
+    color: #dc2626;
+}
+
+.action-modal-card h3,
+.finance-resolution-modal h2 { 
+    margin: 0 0 0.45rem; 
+    color: var(--primary, #003d2b); 
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.action-modal-card p,
+.action-modal-card .modal-intro-text,
+.finance-resolution-modal .refund-modal-subtitle {
+    margin: 0 0 1.25rem;
+    color: var(--text-muted, #64748b);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+/* Compact Unified Refund Summary Box */
+.refund-summary-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 0.95rem 1.15rem;
+    margin-bottom: 1.35rem;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.refund-summary-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.86rem;
+}
+
+.refund-summary-line .label {
+    color: #64748b;
+    font-weight: 500;
+}
+
+.refund-summary-line .val {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.refund-summary-line.highlight-val {
+    margin-top: 0.25rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.refund-summary-line.highlight-val .label {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.refund-summary-line.highlight-val .val-red {
+    font-size: 1.1rem;
+    font-weight: 850;
+    color: #dc2626;
+}
+
+.refund-summary-disclaimer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    background: #fffbeb;
+    border: 1px solid #fef3c7;
+    border-radius: 8px;
+    color: #92400e;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    margin-top: 0.4rem;
+}
+
+.refund-summary-disclaimer svg {
+    flex-shrink: 0;
+    color: #b45309;
+}
+
+/* CAMUBOX Standard Modal Actions (Side by Side) */
+.modal-footer-actions,
+.finance-resolution-actions { 
+    display: flex; 
+    gap: 12px; 
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.modal-btn-cancel,
+.modal-btn-confirm,
+.finance-resolution-actions button { 
+    height: 48px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex; 
+    align-items: center; 
+    justify-content: center; 
+    gap: 0.45rem; 
+    transition: all 0.15s ease;
+}
+
+.modal-btn-cancel,
+.finance-resolution-actions .secondary { 
+    flex: 1;
+    background: #f4f7f6; 
+    color: #475569; 
+    border: 1px solid #e2e8f0;
+}
+
+.modal-btn-cancel:hover,
+.finance-resolution-actions .secondary:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.modal-btn-confirm,
+.finance-resolution-actions .confirm,
+.finance-resolution-actions .cancel {
+    flex: 1.4;
+    color: #ffffff;
+    border: none;
+}
+
+.modal-btn-confirm.primary,
+.finance-resolution-actions .confirm { 
+    background: var(--primary, #003d2b); 
+    box-shadow: 0 4px 12px rgba(0, 61, 43, 0.2);
+}
+
+.modal-btn-confirm.primary:hover,
+.finance-resolution-actions .confirm:hover {
+    background: #002d1f;
+}
+
+.modal-btn-confirm.danger,
+.finance-resolution-actions .cancel { 
+    background: #dc2626; 
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.22);
+}
+
+.modal-btn-confirm.danger:hover,
+.finance-resolution-actions .cancel:hover {
+    background: #b91c1c;
+    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.3);
+}
+
+.modal-btn-cancel:active,
+.modal-btn-confirm:active,
+.finance-resolution-actions button:active {
+    transform: scale(0.97);
+}
+
+.modal-btn-confirm:disabled,
+.modal-btn-cancel:disabled,
+.finance-resolution-actions button:disabled { 
+    opacity: 0.55; 
+    cursor: not-allowed; 
+    transform: none !important;
+}
 
 .admin-payments .mini-stat-card {
     display: flex;
@@ -837,36 +1022,39 @@ body.drawer-open-locked {
 /* Row Styling (Cards on Mobile, Rows on Desktop) */
 .admin-payments .inspection-table-simple tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+    grid-template-columns: 1fr auto;
     grid-template-areas:
         "armario date"
-        "user    user"
-        "type    value";
-    gap: 0.45rem 0.75rem;
+        "user    type"
+        "value   value"
+        "actions actions";
+    row-gap: 0.55rem;
+    column-gap: 0.75rem;
     align-items: center;
-    background: white;
-    padding: 1rem 1rem 0.9rem 1.1rem;
-    border-radius: 16px;
-    border: 1.5px solid var(--border, #e2e8f0);
-    border-left-width: 4px;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.04);
-    margin-bottom: 0.75rem;
+    background: #ffffff;
+    padding: 0.95rem 1rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+    margin-bottom: 0.65rem;
     transition: box-shadow 0.2s ease, transform 0.15s ease;
     max-width: 100%;
-    overflow: hidden;
     box-sizing: border-box;
 }
 
 .admin-payments .inspection-table-simple tbody tr:active {
-    transform: scale(0.99);
+    transform: scale(0.995);
 }
 
-/* Type-colored left accent borders */
-.admin-payments .inspection-table-simple tbody tr.row-type-locacao    { border-left-color: #0ca678; }
-.admin-payments .inspection-table-simple tbody tr.row-type-renovacao  { border-left-color: #228be6; }
-.admin-payments .inspection-table-simple tbody tr.row-type-troca      { border-left-color: #fd7e14; }
-.admin-payments .inspection-table-simple tbody tr.row-type-upgrade    { border-left-color: #7950f2; }
-.admin-payments .inspection-table-simple tbody tr.row-type-outros     { border-left-color: #94a3b8; }
+/* Subtle border tone on mobile - no harsh 4px colored lateral stripe */
+.admin-payments .inspection-table-simple tbody tr.row-type-locacao,
+.admin-payments .inspection-table-simple tbody tr.row-type-renovacao,
+.admin-payments .inspection-table-simple tbody tr.row-type-troca,
+.admin-payments .inspection-table-simple tbody tr.row-type-upgrade,
+.admin-payments .inspection-table-simple tbody tr.row-type-outros {
+    border-left-width: 1px;
+    border-left-color: #e2e8f0;
+}
 
 @media (min-width: 1024px) {
     .admin-payments .inspection-table-simple tr {
@@ -912,70 +1100,83 @@ body.drawer-open-locked {
     align-items: center;
 }
 
-.admin-payments .col-value {
-    grid-area: value;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-}
-
-.admin-payments .value-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-}
-
-.admin-payments .value-gross {
-    font-size: 1rem;
-    font-weight: 800;
-    color: #15803d;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-}
-
-.admin-payments .value-fee {
-    display: none; /* Hidden on mobile, shown on desktop */
-    font-size: 0.72rem;
-    color: #64748b;
-    font-weight: 500;
-    letter-spacing: 0.1px;
-    line-height: 1.1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.admin-payments .value-fee-pct {
-    display: inline;
-    font-size: 0.68rem;
-    color: #94a3b8;
-    font-weight: 500;
-}
-
-.admin-payments .value-net {
-    font-size: 0.75rem;
-    color: #0369a1;
-    font-weight: 700;
-    white-space: nowrap; /* single line — card has overflow:hidden so no page overflow */
-    line-height: 1.1;
-}
-
 .admin-payments .col-user {
     grid-area: user;
     display: flex;
     align-items: center;
-    padding: 0.1rem 0;
-    border-top: 1px solid #f1f5f9;
-    border-bottom: 1px solid #f1f5f9;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.admin-payments .col-user .icon-sub {
+    display: none; /* Hide user icon on mobile */
+}
+
+.admin-payments .col-user .txt-main {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
 }
 
 .admin-payments .col-type {
     grid-area: type;
     display: flex;
+    justify-content: flex-end;
     align-items: center;
-    min-width: 0; /* allow shrinking so badge doesn't squeeze value column */
-    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.admin-payments .col-type .transaction-type-badge {
+    font-size: 0.68rem;
+    font-weight: 650;
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.03em;
+}
+
+.admin-payments .col-value {
+    grid-area: value;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    padding: 0.15rem 0;
+}
+
+.admin-payments .col-value .value-display-wrapper {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+}
+
+.admin-payments .col-value .value-gross {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.admin-payments .col-value .value-fee-desktop {
+    display: none; /* Hidden on mobile, shown on desktop */
+}
+
+.admin-payments .col-value .value-net {
+    font-size: 0.8rem;
+    color: #64748b;
+    font-weight: 600;
+    white-space: nowrap;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-payments .col-value .value-net-prefix {
+    color: #94a3b8;
+    font-weight: 500;
 }
 
 .admin-payments .col-date {
@@ -983,6 +1184,148 @@ body.drawer-open-locked {
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    text-align: right;
+}
+
+.admin-payments .col-date .info-item {
+    justify-content: flex-end;
+}
+
+.admin-payments .col-date .date-time-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    text-align: right;
+}
+
+.admin-payments .col-date .date-text {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.admin-payments .col-date .time-text {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.admin-payments .col-date .icon-sub {
+    display: none; /* Hide calendar icon on mobile */
+}
+
+.admin-payments .col-actions {
+    grid-area: actions;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.65rem;
+    border-top: 1px solid #f1f5f9;
+    margin-top: 0.2rem;
+    width: 100%;
+}
+
+.admin-payments .actions-cell-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.admin-payments .card-status-wrapper {
+    display: flex;
+    align-items: center;
+}
+
+.admin-payments .card-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 650;
+    line-height: 1;
+}
+
+.admin-payments .card-status-pill .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.admin-payments .card-status-pill.status-completed {
+    color: #15803d;
+}
+
+.admin-payments .card-status-pill.status-completed .status-dot {
+    background-color: #16a34a;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.admin-payments .card-status-pill.status-refunded {
+    color: #64748b;
+}
+
+.admin-payments .card-status-pill.status-refunded .status-dot {
+    background-color: #94a3b8;
+}
+
+.admin-payments .card-action-slot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.admin-payments .desktop-only {
+    display: none !important;
+}
+
+.admin-payments .mobile-btn-text {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+    transform: translateY(-1px);
+}
+
+.admin-payments .btn-refund-icon-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 12px;
+    height: 36px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.admin-payments .btn-refund-icon-action .refund-custom-icon {
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.admin-payments .btn-refund-icon-action:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #dc2626;
+}
+
+.admin-payments .btn-refund-icon-action:active {
+    transform: scale(0.98);
 }
 
 @media (min-width: 1024px) {
@@ -999,19 +1342,123 @@ body.drawer-open-locked {
     .admin-payments .col-armario {
         width: 160px;
         display: table-cell;
-        padding-bottom: 0;
-        border-bottom: none;
+        padding: 1.25rem 1rem;
+        border-bottom: 1px solid var(--border, #e2e8f0);
     }
-    .admin-payments .col-value { display: table-cell; justify-content: unset; padding-bottom: 0; border-bottom: none; }
-    .admin-payments .col-value .value-stack { align-items: flex-start; gap: 3px; }
-    .admin-payments .col-value .value-gross { font-size: 0.95rem; font-weight: 800; }
-    .admin-payments .col-value .value-fee { display: block; }
-    .admin-payments .col-value .value-fee-pct { display: none; }
-    .admin-payments .col-user { display: table-cell; padding: 0; border-top: none; border-bottom: none; }
-    .admin-payments .col-type { width: 180px; display: table-cell; min-width: unset; overflow: visible; }
-    .admin-payments .col-type .transaction-type-badge { font-size: 0.7rem; padding: 4px 10px; display: inline-flex; align-items: center; white-space: normal; }
-    .admin-payments .col-date { width: 140px; display: table-cell; justify-content: unset; }
-    .admin-payments .col-date .icon-sub { display: flex; } /* restore calendar icon on desktop */
+    
+    .admin-payments .col-user { 
+        display: table-cell; 
+        padding: 1.25rem 1rem; 
+        border-bottom: 1px solid var(--border, #e2e8f0); 
+    }
+    
+    .admin-payments .col-user .icon-sub {
+        display: flex;
+    }
+
+    .admin-payments .col-type { 
+        width: 180px; 
+        display: table-cell; 
+        min-width: unset; 
+        overflow: visible; 
+        padding: 1.25rem 1rem; 
+        border-bottom: 1px solid var(--border, #e2e8f0); 
+    }
+    
+    .admin-payments .col-type .transaction-type-badge { 
+        font-size: 0.7rem; 
+        padding: 4px 10px; 
+        display: inline-flex; 
+        align-items: center; 
+        white-space: normal; 
+    }
+
+    .admin-payments .col-value { 
+        display: table-cell; 
+        justify-content: unset; 
+        padding: 1.25rem 1rem; 
+        border-top: none; 
+        border-bottom: 1px solid var(--border, #e2e8f0); 
+    }
+    
+    .admin-payments .col-value .value-display-wrapper { 
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start; 
+        gap: 3px; 
+    }
+    
+    .admin-payments .col-value .value-gross { 
+        font-size: 0.95rem; 
+        font-weight: 800; 
+        color: #15803d;
+    }
+    
+    .admin-payments .col-value .value-fee-desktop { 
+        display: block; 
+        font-size: 0.72rem;
+        color: #64748b;
+        font-weight: 500;
+        line-height: 1.1;
+    }
+    
+    .admin-payments .col-value .value-net {
+        font-size: 0.75rem;
+        color: #0369a1;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .admin-payments .col-date { 
+        width: 140px; 
+        display: table-cell; 
+        justify-content: unset; 
+        padding: 1.25rem 1rem; 
+        border-bottom: 1px solid var(--border, #e2e8f0); 
+    }
+    
+    .admin-payments .col-date .icon-sub { 
+        display: flex; /* restore calendar icon on desktop */ 
+    }
+
+    .admin-payments .col-date .date-time-stack {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .admin-payments .col-actions {
+        width: 120px;
+        display: table-cell;
+        padding: 1.25rem 1rem;
+        border-top: none;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        margin-top: 0;
+        vertical-align: middle;
+        text-align: right;
+    }
+
+    .admin-payments .actions-cell-content {
+        justify-content: flex-end;
+    }
+
+    .admin-payments .card-status-wrapper {
+        display: none !important;
+    }
+
+    .admin-payments .desktop-only {
+        display: inline-flex !important;
+    }
+
+    .admin-payments .mobile-btn-text {
+        display: none !important;
+    }
+
+    .admin-payments .btn-refund-icon-action {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+    }
+
     .admin-payments .text-right { text-align: right !important; }
 }
 
@@ -1077,51 +1524,14 @@ body.drawer-open-locked {
 .admin-payments .txt-sub { font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #64748b); }
 .admin-payments .txt-sub.small { font-size: 0.75rem; letter-spacing: 0.5px; }
 
-/* Mobile: name in proper case, comfortable reading */
-.admin-payments .col-user .txt-main {
-    font-size: 0.88rem;
-    font-weight: 600;
-    line-height: 1.35;
-    color: #1e293b;
-    white-space: normal;
-    word-break: break-word;
-}
-
-/* Mobile: date compact, right-aligned */
-.admin-payments .col-date .user-stack {
-    text-align: right;
-    gap: 1px;
-}
-
-.admin-payments .col-date .info-item {
-    justify-content: flex-end;
-}
-
-.admin-payments .col-date .txt-main {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #475569;
-}
-
-.admin-payments .col-date .txt-sub.small {
-    font-size: 0.7rem;
-    font-weight: 500;
-    color: #94a3b8;
-    letter-spacing: 0;
-}
-
-.admin-payments .col-date .icon-sub {
-    display: none; /* hide calendar icon on mobile, date is self-explanatory */
-}
-
 /* Transaction Type Badges */
 .admin-payments .transaction-type-badge {
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 4px 8px;
+    font-size: 0.68rem;
+    font-weight: 650;
+    padding: 3px 8px;
     border-radius: 6px;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     display: inline-block;
     border: 1px solid transparent;
     max-width: 100%;
@@ -1131,27 +1541,27 @@ body.drawer-open-locked {
 }
 
 .admin-payments .transaction-type-badge.locacao {
-    background-color: #e6fcf5;
-    color: #0ca678;
-    border-color: #c3fae8;
+    background-color: #ecfdf5;
+    color: #047857;
+    border-color: #d1fae5;
 }
 
 .admin-payments .transaction-type-badge.troca {
-    background-color: #fff4e6;
-    color: #fd7e14;
-    border-color: #ffe8cc;
+    background-color: #fffbeb;
+    color: #b45309;
+    border-color: #fef3c7;
 }
 
 .admin-payments .transaction-type-badge.upgrade {
-    background-color: #f3f0ff;
-    color: #7950f2;
-    border-color: #e5dbff;
+    background-color: #f5f3ff;
+    color: #6d28d9;
+    border-color: #ede9fe;
 }
 
 .admin-payments .transaction-type-badge.renovacao {
-    background-color: #e7f5ff;
-    color: #228be6;
-    border-color: #d0ebff;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border-color: #dbeafe;
 }
 
 .admin-payments .reconciliation-badge {
@@ -1373,9 +1783,38 @@ body.drawer-open-locked {
     .in-person-admin-value { width: 100%; margin-left: 0; }
     .in-person-admin-actions { flex-direction: column-reverse; }
     .in-person-admin-actions button { width: 100%; }
-    .finance-resolution-overlay { align-items: flex-end; }
-    .finance-resolution-modal { padding: 1.5rem 1rem 1rem; border-radius: 22px; }
-    .finance-resolution-actions { flex-direction: column-reverse; }
+    .action-modal-overlay,
+    .finance-resolution-overlay { 
+        align-items: center !important; 
+        justify-content: center !important; 
+        padding: 1rem !important; 
+    }
+    .action-modal-card,
+    .finance-resolution-modal { 
+        width: 100% !important; 
+        max-width: 380px !important; 
+        padding: 1.75rem 1.25rem 1.5rem !important; 
+        border-radius: 20px !important; 
+        margin: auto !important; 
+    }
+    .modal-icon-container,
+    .finance-resolution-icon {
+        width: 56px !important;
+        height: 56px !important;
+        margin-bottom: 0.9rem !important;
+    }
+    .modal-footer-actions,
+    .finance-resolution-actions { 
+        flex-direction: row !important; 
+        gap: 10px !important; 
+        width: 100% !important; 
+    }
+    .modal-btn-cancel,
+    .modal-btn-confirm,
+    .finance-resolution-actions button { 
+        height: 46px !important; 
+        font-size: 0.88rem !important; 
+    }
 }
 
 /* Premium Date Filter Styles */
@@ -1504,4 +1943,24 @@ body.drawer-open-locked {
         align-items: center;
         gap: 1rem;
     }
+}
+
+.badge-refunded {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+}
+
+.badge-refunded .refund-custom-icon,
+.badge-refunded svg {
+    color: #94a3b8;
+    flex-shrink: 0;
 }

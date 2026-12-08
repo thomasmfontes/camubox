@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { calculateEconomicPrice, calculateCouponDiscount } from './_pricing.js';
 
 const createServerClient = () => {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -37,6 +38,7 @@ const getConfig = async (supabase) => {
 };
 
 const resolveRequestDetails = async (supabase, correlationID, user, operationHint, previousRentalId) => {
+  let rental = null;
   let rentalId;
   let lockerId;
   let operation;
@@ -50,8 +52,9 @@ const resolveRequestDetails = async (supabase, correlationID, user, operationHin
     rentalId = Number(rawRentalId);
     lockerId = Number(rawNewLockerId);
 
-    const { data: rental, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
+    const { data, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
     if (error) throw error;
+    rental = data;
     if (!rental || rental.id_usuario !== user.id_usuario || rental.id_status !== 1 || rental.id_armario !== Number(rawOldLockerId)) {
       throw new Error('Invalid exchange request');
     }
@@ -62,20 +65,22 @@ const resolveRequestDetails = async (supabase, correlationID, user, operationHin
     const [, rawRentalId] = correlationID.split('_');
     rentalId = Number(rawRentalId);
 
-    const { data: rental, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
+    const { data, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
     if (error) throw error;
+    rental = data;
     if (!rental || rental.id_usuario !== user.id_usuario || rental.id_status !== 1) throw new Error('Invalid upgrade request');
     lockerId = rental.id_armario;
     operation = 'Upgrade de Plano';
     plan = 'ANUAL';
   } else if (/^\d+$/.test(correlationID)) {
     rentalId = Number(correlationID);
-    const { data: rental, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
+    const { data, error } = await supabase.from('t_locacao').select('*').eq('id_locacao', rentalId).maybeSingle();
     if (error) throw error;
+    rental = data;
     if (!rental || rental.id_usuario !== user.id_usuario || rental.id_status !== 5) throw new Error('Invalid rental reservation');
     lockerId = rental.id_armario;
     operation = operationHint === 'renewal' ? 'Renovação de Contrato' : 'Locação';
-    plan = Number(rental.id_tipo) === 1 ? 'SEMESTRAL' : 'ANUAL';
+    plan = Number(rental.id_tipo) === 1 ? 'SEMESTRAL' : Number(rental.id_tipo) === 2 ? 'ANUAL' : Number(rental.id_tipo) === 3 ? 'MENSAL' : 'TRIMESTRAL';
 
     if (operationHint === 'renewal') {
       const numericPreviousRentalId = Number(previousRentalId);
@@ -100,23 +105,38 @@ const resolveRequestDetails = async (supabase, correlationID, user, operationHin
 
   const { data: locker, error: lockerError } = await supabase
     .from('v_armario')
-    .select('id_armario, cd_armario, nm_tamanho, nm_local')
+    .select('id_armario, cd_armario, nm_tamanho, nm_local, nm_posicao')
     .eq('id_armario', lockerId)
     .maybeSingle();
   if (lockerError) throw lockerError;
   if (!locker) throw new Error('Locker not found');
 
   const isSmall = String(locker.nm_tamanho || '').toLowerCase() === 'pequeno';
+  const posLabel = String(locker.nm_posicao || '').toUpperCase();
+  const isEconomic = posLabel.includes('BAIXO');
+  const discountPct = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+
   if (operation === 'Upgrade de Plano') {
-    const semester = Number(isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral);
-    const annual = Number(isSmall ? config.vl_pequeno_anual : config.vl_grande_anual);
+    const rawSem = Number(isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral);
+    const rawAnn = Number(isSmall ? config.vl_pequeno_anual : config.vl_grande_anual);
+    const semester = calculateEconomicPrice(rawSem, isEconomic, discountPct);
+    const annual = calculateEconomicPrice(rawAnn, isEconomic, discountPct);
     value = Math.max(0, annual - semester);
   } else if (value === undefined) {
-    value = Number(
-      plan === 'SEMESTRAL'
-        ? (isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral)
-        : (isSmall ? config.vl_pequeno_anual : config.vl_grande_anual)
+    const rawBase = Number(
+      Number(rental?.id_tipo) === 3
+        ? (isSmall ? (config.vl_pequeno_mensal ?? 25) : (config.vl_grande_mensal ?? 35))
+        : Number(rental?.id_tipo) === 4
+          ? (isSmall ? (config.vl_pequeno_trimestral ?? 45) : (config.vl_grande_trimestral ?? 65))
+          : plan === 'SEMESTRAL'
+            ? (isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral)
+            : (isSmall ? config.vl_pequeno_anual : config.vl_grande_anual)
     );
+    const baseVal = calculateEconomicPrice(rawBase, isEconomic, discountPct);
+    const couponDiscount = rental?.id_cupom
+      ? await calculateCouponDiscount(supabase, rental.id_cupom, baseVal)
+      : 0;
+    value = Math.round(Math.max(0, baseVal - couponDiscount) * 100) / 100;
   }
 
   if (!Number.isFinite(value) || value < 0) throw new Error('Invalid configured payment value');
