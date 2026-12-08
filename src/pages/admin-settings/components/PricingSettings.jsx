@@ -5,12 +5,30 @@ export const PricingSettings = ({ config, onSave, isSaving }) => {
     // Local copy to allow editing and dirty state detection
     const [localConfig, setLocalConfig] = useState(config);
     const [prevConfig, setPrevConfig] = useState(config);
+    const [lastEconomicDiscount, setLastEconomicDiscount] = useState(() => {
+        const val = Number(config?.pc_desconto_posicao_baixa ?? 25);
+        return val > 0 ? val : 25;
+    });
 
     // Idiomatic React pattern for adjusting state when props change without useEffect
     if (config !== prevConfig) {
         setPrevConfig(config);
         setLocalConfig(config);
+        const val = Number(config?.pc_desconto_posicao_baixa ?? 25);
+        if (val > 0) setLastEconomicDiscount(val);
     }
+
+    const isEconomicEnabled = Number(localConfig.pc_desconto_posicao_baixa ?? 25) > 0;
+
+    const handleToggleEconomic = () => {
+        if (isEconomicEnabled) {
+            const currentVal = Number(localConfig.pc_desconto_posicao_baixa ?? 25);
+            if (currentVal > 0) setLastEconomicDiscount(currentVal);
+            handleFieldChange('pc_desconto_posicao_baixa', 0);
+        } else {
+            handleFieldChange('pc_desconto_posicao_baixa', lastEconomicDiscount > 0 ? lastEconomicDiscount : 25);
+        }
+    };
 
     const dirty = Object.keys(localConfig).some(k => localConfig[k] !== config[k]);
 
@@ -258,11 +276,34 @@ export const PricingSettings = ({ config, onSave, isSaving }) => {
             </div>
 
             {/* Grupo 3: Regras Adicionais e Taxas */}
+            <div className="settings-feature-card">
+                <div className="feature-card-info">
+                    <strong className="feature-card-title">Desconto Linha Econômica (Posição Baixo)</strong>
+                    <p className="feature-card-desc">
+                        Aplica desconto automático e destaque visual aos armários da fileira inferior.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isEconomicEnabled}
+                    className={`btn-toggle-switch ${isEconomicEnabled ? 'active' : ''}`}
+                    onClick={handleToggleEconomic}
+                    aria-label="Ativar ou desativar desconto da Linha Econômica"
+                >
+                    {isEconomicEnabled ? (
+                        <ToggleRight size={34} className="toggle-icon active" />
+                    ) : (
+                        <ToggleLeft size={34} className="toggle-icon inactive" />
+                    )}
+                </button>
+            </div>
+
             <div className="settings-operational-card">
                 <h3 className="operational-card-title">Taxas & Linha Econômica</h3>
                 <div className="operational-fields-row">
                     <div className="form-field-group">
-                        <label htmlFor="pc_desconto_posicao_baixa">Desconto Linha Econômica (Posição Baixo)</label>
+                        <label htmlFor="pc_desconto_posicao_baixa">Percentual de Desconto (Posição Baixo)</label>
                         <div className="input-currency-box">
                             <span className="currency-prefix">%</span>
                             <input
@@ -272,12 +313,21 @@ export const PricingSettings = ({ config, onSave, isSaving }) => {
                                 max="90"
                                 step="1"
                                 value={localConfig.pc_desconto_posicao_baixa ?? 25}
-                                onChange={e => handleFieldChange('pc_desconto_posicao_baixa', e.target.value)}
+                                onChange={e => {
+                                    const raw = e.target.value;
+                                    if (Number(raw) > 0) setLastEconomicDiscount(Number(raw));
+                                    handleFieldChange('pc_desconto_posicao_baixa', raw);
+                                }}
+                                disabled={!isEconomicEnabled}
                                 placeholder="25"
                                 required
                             />
                         </div>
-                        <span className="field-helper-text">Desconto automático aplicado a armários no chão</span>
+                        <span className="field-helper-text">
+                            {isEconomicEnabled
+                                ? 'Desconto automático aplicado a armários no chão (1% a 90%)'
+                                : 'Desconto desativado (0%) — armários inferiores com preço padrão'}
+                        </span>
                     </div>
 
                     <div className="form-field-group">

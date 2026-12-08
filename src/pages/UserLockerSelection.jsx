@@ -119,8 +119,10 @@ const UserLockerSelection = ({ user }) => {
                                 .replace(/[\u0300-\u036f]/g, "")
                                 .trim()
                                 .toUpperCase();
-                            const isEconomic = posLabel === 'BAIXO' || posLabel.includes('BAIXO') || l.id_posicao === 4;
-                            const discountPercent = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+                            const isLowPosition = posLabel === 'BAIXO' || posLabel.includes('BAIXO') || l.id_posicao === 4;
+                            const configuredDiscount = Number(config.pc_desconto_posicao_baixa ?? 25);
+                            const discountPercent = isLowPosition && configuredDiscount > 0 ? configuredDiscount : 0;
+                            const isEconomic = isLowPosition && discountPercent > 0;
                             const applyDiscount = (val) => {
                                 if (!val) return 0;
                                 if (!discountPercent) return Number(val);
@@ -345,6 +347,7 @@ const UserLockerSelection = ({ user }) => {
                     onFilterEconomic={() => setFilters(prev => ({ ...prev, onlyEconomic: true }))}
                     onResetFilter={() => setFilters(prev => ({ ...prev, onlyEconomic: false }))}
                     economicAvailableCount={economicAvailableCount}
+                    isEconomicEnabled={Number(systemConfig?.pc_desconto_posicao_baixa ?? 25) > 0}
                 />
             )}
 
@@ -376,22 +379,24 @@ const UserLockerSelection = ({ user }) => {
                     disabled={!!exchangeSize}
                 />
 
-                <button
-                    type="button"
-                    className={`btn-economic-filter ${filters.onlyEconomic ? 'active' : ''}`}
-                    onClick={() => setFilters(prev => ({ ...prev, onlyEconomic: !prev.onlyEconomic }))}
-                    title="Ver armários da fileira inferior com desconto da Linha Econômica"
-                >
-                    <span className="trigger-icon">
-                        <Percent size={18} />
-                    </span>
-                    <span className="trigger-text">
-                        Linha Econômica
-                    </span>
-                    <span className="economic-badge-count">
-                        {economicAvailableCount}
-                    </span>
-                </button>
+                {Number(systemConfig?.pc_desconto_posicao_baixa ?? 25) > 0 && (
+                    <button
+                        type="button"
+                        className={`btn-economic-filter ${filters.onlyEconomic ? 'active' : ''}`}
+                        onClick={() => setFilters(prev => ({ ...prev, onlyEconomic: !prev.onlyEconomic }))}
+                        title="Ver armários da fileira inferior com desconto da Linha Econômica"
+                    >
+                        <span className="trigger-icon">
+                            <Percent size={18} />
+                        </span>
+                        <span className="trigger-text">
+                            Linha Econômica
+                        </span>
+                        <span className="economic-badge-count">
+                            {economicAvailableCount}
+                        </span>
+                    </button>
+                )}
             </section>
 
             <div className="matrix-container">

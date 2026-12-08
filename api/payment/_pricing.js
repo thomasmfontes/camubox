@@ -166,7 +166,7 @@ export const calculateOfficialPriceBRL = async (supabase, rawCorrelationID, user
     const isSmall = String(locker.nm_tamanho || '').toLowerCase() === 'pequeno';
     const posLabel = String(locker.nm_posicao || '').toUpperCase();
     const isEconomic = posLabel.includes('BAIXO');
-    const discountPct = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+    const discountPct = isEconomic ? Number(config.pc_desconto_posicao_baixa ?? 25) : 0;
 
     const rawSem = Number(isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral);
     const rawAnn = Number(isSmall ? config.vl_pequeno_anual : config.vl_grande_anual);
@@ -200,7 +200,7 @@ export const calculateOfficialPriceBRL = async (supabase, rawCorrelationID, user
     const isSmall = String(locker.nm_tamanho || '').toLowerCase() === 'pequeno';
     const posLabel = String(locker.nm_posicao || '').toUpperCase();
     const isEconomic = posLabel.includes('BAIXO');
-    const discountPct = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+    const discountPct = isEconomic ? Number(config.pc_desconto_posicao_baixa ?? 25) : 0;
 
     const typeId = Number(rental.id_tipo);
     let rawBase = 0;

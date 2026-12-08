@@ -114,7 +114,7 @@ const resolveRequestDetails = async (supabase, correlationID, user, operationHin
   const isSmall = String(locker.nm_tamanho || '').toLowerCase() === 'pequeno';
   const posLabel = String(locker.nm_posicao || '').toUpperCase();
   const isEconomic = posLabel.includes('BAIXO');
-  const discountPct = isEconomic ? (Number(config.pc_desconto_posicao_baixa) || 25) : 0;
+  const discountPct = isEconomic ? Number(config.pc_desconto_posicao_baixa ?? 25) : 0;
 
   if (operation === 'Upgrade de Plano') {
     const rawSem = Number(isSmall ? config.vl_pequeno_semestral : config.vl_grande_semestral);

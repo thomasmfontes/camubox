@@ -121,17 +121,11 @@ const DigitalContract = () => {
 
     // Economic line and discount calculations
     const posLabel = (selectedLocker.position || '').toUpperCase();
-    const isEconomic = Boolean(
-        selectedLocker.isEconomic ||
-        posLabel.includes('BAIXO') ||
-        selectedLocker.id_posicao === 4
-    );
-
-    const discountPercent = Number(
-        selectedLocker.discountPercent ||
-        systemConfig?.pc_desconto_posicao_baixa ||
-        (isEconomic ? 25 : 0)
-    );
+    const isLowPosition = posLabel.includes('BAIXO') || selectedLocker.id_posicao === 4;
+    const discountPercent = selectedLocker.discountPercent !== undefined
+        ? Number(selectedLocker.discountPercent)
+        : (isLowPosition ? Number(systemConfig?.pc_desconto_posicao_baixa ?? 25) : 0);
+    const isEconomic = Boolean((selectedLocker.isEconomic || isLowPosition) && discountPercent > 0);
 
     const isLarge = (selectedLocker.size || '').toLowerCase() === 'grande';
 

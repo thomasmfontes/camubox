@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './LockerPromoBanner.css';
 
-export default function LockerPromoBanner({ onFilterEconomic, onResetFilter }) {
+export default function LockerPromoBanner({ onFilterEconomic, onResetFilter, isEconomicEnabled = true }) {
     const [currentSlide, setCurrentSlide] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
     const [dragOffset, setDragOffset] = useState(0);
@@ -34,7 +34,7 @@ export default function LockerPromoBanner({ onFilterEconomic, onResetFilter }) {
     }, []);
 
     const slides = [
-        {
+        ...(isEconomicEnabled ? [{
             id: 'linha-economica',
             imageDesktop: '/assets/banners/banner-economico-desktop.png',
             imageMobile: '/assets/banners/banner-economico-mobile.png',
@@ -43,7 +43,7 @@ export default function LockerPromoBanner({ onFilterEconomic, onResetFilter }) {
                 if (onFilterEconomic) onFilterEconomic();
                 scrollToLockers();
             }
-        },
+        }] : []),
         {
             id: 'ergonomia',
             imageDesktop: '/assets/banners/banner-ergonomia-desktop.png',
@@ -66,13 +66,14 @@ export default function LockerPromoBanner({ onFilterEconomic, onResetFilter }) {
         }
     ];
 
-    const prevIdx = (currentSlide - 1 + slides.length) % slides.length;
-    const nextIdx = (currentSlide + 1) % slides.length;
+    const safeCurrentSlide = currentSlide % slides.length;
+    const prevIdx = (safeCurrentSlide - 1 + slides.length) % slides.length;
+    const nextIdx = (safeCurrentSlide + 1) % slides.length;
 
     // Infinite 3-slot virtual model: [Prev, Current, Next]
     const visibleSlots = [
         { key: `prev-${prevIdx}`, slot: 'prev', slide: slides[prevIdx] },
-        { key: `current-${currentSlide}`, slot: 'current', slide: slides[currentSlide] },
+        { key: `current-${safeCurrentSlide}`, slot: 'current', slide: slides[safeCurrentSlide] },
         { key: `next-${nextIdx}`, slot: 'next', slide: slides[nextIdx] }
     ];
 

@@ -185,16 +185,11 @@ const PixPayment = ({ user }) => {
     const formatBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
 
     const posLabel = (selectedLocker.position || '').toUpperCase();
-    const isEconomic = Boolean(
-        selectedLocker.isEconomic ||
-        posLabel.includes('BAIXO') ||
-        selectedLocker.id_posicao === 4
-    );
-
-    const discountPercent = Number(
-        selectedLocker.discountPercent ||
-        (isEconomic ? 25 : 0)
-    );
+    const isLowPosition = posLabel.includes('BAIXO') || selectedLocker.id_posicao === 4;
+    const discountPercent = selectedLocker.discountPercent !== undefined
+        ? Number(selectedLocker.discountPercent)
+        : (isLowPosition ? 25 : 0);
+    const isEconomic = Boolean((selectedLocker.isEconomic || isLowPosition) && discountPercent > 0);
 
     const rawOriginalPrice = (function() {
         if (selectedLocker.originalPrice !== undefined && selectedLocker.originalPrice > basePrice) {
