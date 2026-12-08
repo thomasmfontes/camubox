@@ -3,26 +3,84 @@ import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import MainLayout from './components/MainLayout';
 
 // Route-based Code Splitting (Lazy Loading)
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const AdminHome = lazy(() => import('./pages/AdminHome'));
-const LockerManagement = lazy(() => import('./pages/LockerManagement'));
-const UserLockerSelection = lazy(() => import('./pages/UserLockerSelection'));
-const DigitalContract = lazy(() => import('./pages/DigitalContract'));
-const PixPayment = lazy(() => import('./pages/PixPayment'));
-const LockerInspection = lazy(() => import('./pages/LockerInspection'));
-const AdminSettings = lazy(() => import('./pages/AdminSettings'));
-const AdminContracts = lazy(() => import('./pages/AdminContracts'));
-const AdminPayments = lazy(() => import('./pages/AdminPayments'));
-const AdminFees = lazy(() => import('./pages/AdminFees'));
-const UserMyLockers = lazy(() => import('./pages/UserMyLockers'));
-const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const TermsOfService = lazy(() => import('./pages/TermsOfService'));
+const routeImporters = {
+  '/': () => import('./pages/LoginPage'),
+  '/privacidade': () => import('./pages/PrivacyPolicy'),
+  '/termos-de-uso': () => import('./pages/TermsOfService'),
+  '/dashboard': () => import('./pages/AdminHome'),
+  '/dashboard/admin': () => import('./pages/AdminHome'),
+  '/dashboard/admin/lockers': () => import('./pages/LockerManagement'),
+  '/dashboard/admin/contracts': () => import('./pages/AdminContracts'),
+  '/dashboard/admin/inspections': () => import('./pages/LockerInspection'),
+  '/dashboard/admin/settings': () => import('./pages/AdminSettings'),
+  '/dashboard/admin/payments': () => import('./pages/AdminPayments'),
+  '/dashboard/admin/fees': () => import('./pages/AdminFees'),
+  '/dashboard/lockers': () => import('./pages/UserLockerSelection'),
+  '/dashboard/checkout/contract': () => import('./pages/DigitalContract'),
+  '/dashboard/checkout/payment': () => import('./pages/PixPayment'),
+  '/dashboard/my-locker': () => import('./pages/UserMyLockers'),
+  '/dashboard/security': () => import('./pages/SecuritySettings'),
+};
+
+const LoginPage = lazy(routeImporters['/']);
+const AdminHome = lazy(routeImporters['/dashboard/admin']);
+const LockerManagement = lazy(routeImporters['/dashboard/admin/lockers']);
+const UserLockerSelection = lazy(routeImporters['/dashboard/lockers']);
+const DigitalContract = lazy(routeImporters['/dashboard/checkout/contract']);
+const PixPayment = lazy(routeImporters['/dashboard/checkout/payment']);
+const LockerInspection = lazy(routeImporters['/dashboard/admin/inspections']);
+const AdminSettings = lazy(routeImporters['/dashboard/admin/settings']);
+const AdminContracts = lazy(routeImporters['/dashboard/admin/contracts']);
+const AdminPayments = lazy(routeImporters['/dashboard/admin/payments']);
+const AdminFees = lazy(routeImporters['/dashboard/admin/fees']);
+const UserMyLockers = lazy(routeImporters['/dashboard/my-locker']);
+const SecuritySettings = lazy(routeImporters['/dashboard/security']);
+const PrivacyPolicy = lazy(routeImporters['/privacidade']);
+const TermsOfService = lazy(routeImporters['/termos-de-uso']);
 
 // Route Guard para painéis administrativos
 const AdminRoute = ({ user, children }) => {
   return user?.isAdmin ? children : <Navigate to="/dashboard/lockers" replace />;
 };
+
+const SplashScreen = () => (
+  <div style={{ 
+    height: '100vh', 
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center', 
+    justifyContent: 'center',
+    background: '#003d2b',
+    gap: '24px'
+  }}>
+    <img 
+      src="/pwa-icon.png" 
+      alt="CAMUBOX"
+      style={{ width: '80px', height: '80px', borderRadius: '20px', boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }} 
+    />
+    <div style={{
+      width: '120px',
+      height: '3px',
+      background: 'rgba(255,255,255,0.15)',
+      borderRadius: '100px',
+      overflow: 'hidden'
+    }}>
+      <div style={{
+        height: '100%',
+        background: 'rgba(255,255,255,0.8)',
+        borderRadius: '100px',
+        animation: 'camubox-load 1.2s ease-in-out infinite'
+      }} />
+    </div>
+    <style>{`
+      @keyframes camubox-load {
+        0%   { width: 0%; margin-left: 0; }
+        50%  { width: 60%; margin-left: 20%; }
+        100% { width: 0%; margin-left: 100%; }
+      }
+    `}</style>
+  </div>
+);
 
 const PageFallback = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', width: '100%' }}>
@@ -40,6 +98,13 @@ const PageFallback = () => (
         animation: 'camubox-load 1.2s ease-in-out infinite'
       }} />
     </div>
+    <style>{`
+      @keyframes camubox-load {
+        0%   { width: 0%; margin-left: 0; }
+        50%  { width: 60%; margin-left: 20%; }
+        100% { width: 0%; margin-left: 100%; }
+      }
+    `}</style>
   </div>
 );
 import { supabase, dbService, authService } from './services/supabaseClient';
@@ -76,7 +141,12 @@ function App() {
 
   useEffect(() => {
     biometricService.clearLegacyRegistrations();
-  }, []);
+    // Pré-carrega o chunk da rota atual enquanto a sessão é verificada na SplashScreen
+    const importer = routeImporters[location.pathname];
+    if (importer) {
+      importer().catch(() => {});
+    }
+  }, [location.pathname]);
 
   const handleFCMRegistration = async (email) => {
     try {
@@ -276,50 +346,13 @@ function App() {
   }, [navigate]);
 
   if (isLoadingAuth) {
-    return (
-      <div style={{ 
-        height: '100vh', 
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center', 
-        justifyContent: 'center',
-        background: '#003d2b',
-        gap: '24px'
-      }}>
-        <img 
-          src="/pwa-icon.png" 
-          alt="CAMUBOX"
-          style={{ width: '80px', height: '80px', borderRadius: '20px', boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }} 
-        />
-        <div style={{
-          width: '120px',
-          height: '3px',
-          background: 'rgba(255,255,255,0.15)',
-          borderRadius: '100px',
-          overflow: 'hidden'
-        }}>
-          <div style={{
-            height: '100%',
-            background: 'rgba(255,255,255,0.8)',
-            borderRadius: '100px',
-            animation: 'camubox-load 1.2s ease-in-out infinite'
-          }} />
-        </div>
-        <style>{`
-          @keyframes camubox-load {
-            0%   { width: 0%; margin-left: 0; }
-            50%  { width: 60%; margin-left: 20%; }
-            100% { width: 0%; margin-left: 100%; }
-          }
-        `}</style>
-      </div>
-    );
+    return <SplashScreen />;
   }
 
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<PageFallback />}>
+      <Suspense fallback={<SplashScreen />}>
       <Routes location={location} key={location.pathname.split('/')[1] === 'dashboard' ? 'dashboard-root' : location.pathname}>
         <Route path="/" element={<LoginPage onLogin={handleLogin} />} />
         <Route path="/privacidade" element={<PrivacyPolicy />} />
