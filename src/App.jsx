@@ -1,10 +1,11 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import MainLayout from './components/MainLayout';
+import LoginPage from './pages/LoginPage';
+import UserLockerSelection from './pages/UserLockerSelection';
 
-// Route-based Code Splitting (Lazy Loading)
+// Route-based Code Splitting (Lazy Loading para rotas secundárias e Admin)
 const routeImporters = {
-  '/': () => import('./pages/LoginPage'),
   '/privacidade': () => import('./pages/PrivacyPolicy'),
   '/termos-de-uso': () => import('./pages/TermsOfService'),
   '/dashboard': () => import('./pages/AdminHome'),
@@ -15,7 +16,6 @@ const routeImporters = {
   '/dashboard/admin/settings': () => import('./pages/AdminSettings'),
   '/dashboard/admin/payments': () => import('./pages/AdminPayments'),
   '/dashboard/admin/fees': () => import('./pages/AdminFees'),
-  '/dashboard/lockers': () => import('./pages/UserLockerSelection'),
   '/dashboard/checkout/contract': () => import('./pages/DigitalContract'),
   '/dashboard/checkout/payment': () => import('./pages/PixPayment'),
   '/dashboard/my-locker': () => import('./pages/UserMyLockers'),
@@ -24,20 +24,14 @@ const routeImporters = {
 
 const preloadRouteForPath = (pathname) => {
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
-  const tasks = [];
   if (routeImporters[cleanPath]) {
-    tasks.push(routeImporters[cleanPath]().catch(() => {}));
+    return routeImporters[cleanPath]().catch(() => {});
   }
-  if (cleanPath === '/dashboard' || cleanPath.startsWith('/dashboard/')) {
-    tasks.push(routeImporters['/dashboard/lockers']().catch(() => {}));
-  }
-  return Promise.all(tasks);
+  return Promise.resolve();
 };
 
-const LoginPage = lazy(routeImporters['/']);
 const AdminHome = lazy(routeImporters['/dashboard/admin']);
 const LockerManagement = lazy(routeImporters['/dashboard/admin/lockers']);
-const UserLockerSelection = lazy(routeImporters['/dashboard/lockers']);
 const DigitalContract = lazy(routeImporters['/dashboard/checkout/contract']);
 const PixPayment = lazy(routeImporters['/dashboard/checkout/payment']);
 const LockerInspection = lazy(routeImporters['/dashboard/admin/inspections']);
