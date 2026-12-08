@@ -818,14 +818,6 @@ const PixPayment = ({ user }) => {
                         {status !== 'selecting' && (
                             <div className="card-top-header">
                                 <h2>{status === 'confirmed' ? 'Confirmação' : status === 'in_person_pending' ? 'Pagamento Presencial' : 'Pagamento via Pix'}</h2>
-                                <div className={`status-pill ${status}`}>
-                                    {status === 'generating' && <><RefreshCcw size={13} className="animate-spin" /> <span>Gerando...</span></>}
-                                    {status === 'pending' && <><Clock size={13} /> <span>Aguardando</span></>}
-                                    {status === 'in_person_pending' && <><Clock size={13} /> <span>Aguardando equipe</span></>}
-                                    {status === 'verifying' && <><RefreshCcw size={13} className="animate-spin" /> <span>Verificando...</span></>}
-                                    {status === 'confirmed' && <><CheckCircle2 size={13} /> <span>Confirmado</span></>}
-                                    {status === 'error' && <><XCircle size={13} /> <span>Erro</span></>}
-                                </div>
                             </div>
                         )}
 
