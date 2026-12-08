@@ -246,10 +246,38 @@ const UserMyLockers = ({ user }) => {
 
     if (isLoading) {
         return (
-            <div className="my-lockers-premium">
-                <div className="loading-state">
-                    <Loader2 className="spinner-medical" size={48} />
-                    <p>Sincronizando suas locações...</p>
+            <div className="my-lockers-container premium-theme" aria-busy="true" aria-label="Carregando seus armários">
+                <header className="page-header">
+                    <div className="header-text" style={{ width: '100%', maxWidth: '320px' }}>
+                        <div className="skeleton-shimmer skeleton-line" style={{ width: '58%', height: '28px', marginBottom: '10px' }} />
+                        <div className="skeleton-shimmer skeleton-line" style={{ width: '88%', height: '14px' }} />
+                    </div>
+                    <div className="header-actions-pill">
+                        <div className="skeleton-shimmer skeleton-pill" style={{ width: '112px', height: '32px' }} />
+                    </div>
+                </header>
+
+                <div className="lockers-matrix">
+                    {[0, 1].map((idx) => (
+                        <div key={idx} className="locker-card-premium locker-card-skeleton" aria-hidden="true">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                                <div className="skeleton-shimmer skeleton-pill" style={{ width: '110px', height: '26px' }} />
+                                <div className="skeleton-shimmer skeleton-pill" style={{ width: '82px', height: '24px' }} />
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                <div className="skeleton-shimmer skeleton-box" style={{ width: '56px', height: '56px', flexShrink: 0 }} />
+                                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '65%', height: '20px' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '48%', height: '13px' }} />
+                                </div>
+                            </div>
+                            <div className="skeleton-shimmer skeleton-box" style={{ width: '100%', height: '58px' }} />
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                <div className="skeleton-shimmer skeleton-box" style={{ height: '44px' }} />
+                                <div className="skeleton-shimmer skeleton-box" style={{ height: '44px' }} />
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </div>
         );

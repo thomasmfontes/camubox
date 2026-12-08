@@ -413,9 +413,10 @@ const UserLockerSelection = ({ user }) => {
 
             <div className="matrix-container">
                 {isLoading ? (
-                    <div className="loading-state-matrix">
-                        <Loader2 className="spinner" size={40} />
-                        <p>Mapeando estrutura...</p>
+                    <div className="locker-wall locker-wall-skeleton" aria-busy="true" aria-label="Carregando armários">
+                        {Array.from({ length: 24 }).map((_, idx) => (
+                            <div key={idx} className="locker-unit locker-unit-skeleton skeleton-shimmer" aria-hidden="true" />
+                        ))}
                     </div>
                 ) : (
                     <div className="locker-wall">

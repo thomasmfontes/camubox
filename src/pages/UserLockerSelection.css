@@ -220,6 +220,18 @@
     /* Let items flow into the main grid */
 }
 
+.locker-unit-skeleton {
+    border-color: #e2e8f0;
+    pointer-events: none;
+    box-shadow: none;
+}
+
+.locker-unit-skeleton:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: #e2e8f0;
+}
+
 .locker-unit {
     aspect-ratio: 1/1;
     border-radius: 12px;

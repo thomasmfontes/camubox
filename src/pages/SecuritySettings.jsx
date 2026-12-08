@@ -171,7 +171,21 @@ const SecuritySettings = () => {
                 </div>
 
                 {isLoading ? (
-                    <div className="security-empty"><RefreshCcw className="spin" size={28} /><span>Carregando dispositivos...</span></div>
+                    <div className="passkey-list" aria-busy="true" aria-label="Carregando dispositivos">
+                        {[0, 1].map((idx) => (
+                            <div key={idx} className="passkey-item" aria-hidden="true">
+                                <div className="skeleton-shimmer skeleton-box" style={{ width: '36px', height: '36px', flexShrink: 0 }} />
+                                <div className="passkey-info" style={{ gap: '6px' }}>
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '48%', height: '15px' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '68%', height: '12px' }} />
+                                </div>
+                                <div className="passkey-actions">
+                                    <div className="skeleton-shimmer skeleton-box" style={{ width: '38px', height: '38px' }} />
+                                    <div className="skeleton-shimmer skeleton-box" style={{ width: '38px', height: '38px' }} />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 ) : passkeys.length === 0 ? (
                     <div className="security-empty">
                         <KeyRound size={34} />

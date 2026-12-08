@@ -447,9 +447,14 @@ const DigitalContract = () => {
 
                         <div className="terms-modal-body custom-scrollbar">
                             {isLoading ? (
-                                <div className="terms-loading-state">
-                                    <div className="terms-spinner" />
-                                    <span>Carregando regulamento integral...</span>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '8px 0' }} aria-busy="true" aria-label="Carregando regulamento">
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '45%', height: '18px', marginBottom: '6px' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '100%' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '94%' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '98%' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '82%' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '96%', marginTop: '8px' }} />
+                                    <div className="skeleton-shimmer skeleton-line" style={{ width: '74%' }} />
                                 </div>
                             ) : (
                                 <div
