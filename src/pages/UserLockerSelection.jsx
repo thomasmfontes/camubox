@@ -39,7 +39,8 @@ const UserLockerSelection = ({ user }) => {
     const [lockers, setLockers] = useState([]);
     const [selectedLocker, setSelectedLocker] = useState(null);
     const [isPanelOpen, setIsPanelOpen] = useState(false);
-    const [systemConfig, setSystemConfig] = useState({});
+    const [systemConfig, setSystemConfig] = useState(null);
+    const isEconomicEnabled = Boolean(systemConfig && Number(systemConfig.pc_desconto_posicao_baixa ?? 25) > 0);
     const [filters, setFilters] = useState({
         floorId: 'All',
         sizeId: exchangeSize ? 'All' : 'All', // We will force sizeId if exchanging
@@ -358,7 +359,7 @@ const UserLockerSelection = ({ user }) => {
                     onFilterEconomic={() => setFilters(prev => ({ ...prev, onlyEconomic: true }))}
                     onResetFilter={() => setFilters(prev => ({ ...prev, onlyEconomic: false }))}
                     economicAvailableCount={economicAvailableCount}
-                    isEconomicEnabled={Number(systemConfig?.pc_desconto_posicao_baixa ?? 25) > 0}
+                    isEconomicEnabled={isEconomicEnabled}
                 />
             )}
 
@@ -390,7 +391,7 @@ const UserLockerSelection = ({ user }) => {
                     disabled={!!exchangeSize}
                 />
 
-                {Number(systemConfig?.pc_desconto_posicao_baixa ?? 25) > 0 && (
+                {isEconomicEnabled && (
                     <button
                         type="button"
                         className={`btn-economic-filter ${filters.onlyEconomic ? 'active' : ''}`}
@@ -535,7 +536,7 @@ const UserLockerSelection = ({ user }) => {
                                             )}
                                         </div>
                                         <div className="contract-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                                            {systemConfig.is_planos_curtos_habilitados !== false && (
+                                            {systemConfig?.is_planos_curtos_habilitados !== false && (
                                                 <>
                                                     <div
                                                         className={`plan-card ${filters.contract === 'Mensal' ? 'active' : ''}`}
