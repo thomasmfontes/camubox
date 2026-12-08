@@ -22,6 +22,18 @@ const routeImporters = {
   '/dashboard/security': () => import('./pages/SecuritySettings'),
 };
 
+const preloadRouteForPath = (pathname) => {
+  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  const tasks = [];
+  if (routeImporters[cleanPath]) {
+    tasks.push(routeImporters[cleanPath]().catch(() => {}));
+  }
+  if (cleanPath === '/dashboard' || cleanPath.startsWith('/dashboard/')) {
+    tasks.push(routeImporters['/dashboard/lockers']().catch(() => {}));
+  }
+  return Promise.all(tasks);
+};
+
 const LoginPage = lazy(routeImporters['/']);
 const AdminHome = lazy(routeImporters['/dashboard/admin']);
 const LockerManagement = lazy(routeImporters['/dashboard/admin/lockers']);
@@ -85,24 +97,16 @@ const SplashScreen = () => (
 const PageFallback = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', width: '100%' }}>
     <div style={{
-      width: '180px',
-      height: '3px',
-      background: 'rgba(0, 61, 43, 0.15)',
-      borderRadius: '100px',
-      overflow: 'hidden'
-    }}>
-      <div style={{
-        height: '100%',
-        background: '#003d2b',
-        borderRadius: '100px',
-        animation: 'camubox-load 1.2s ease-in-out infinite'
-      }} />
-    </div>
+      width: '36px',
+      height: '36px',
+      border: '3px solid rgba(0, 61, 43, 0.14)',
+      borderTopColor: '#003d2b',
+      borderRadius: '50%',
+      animation: 'camubox-spin 0.8s linear infinite'
+    }} />
     <style>{`
-      @keyframes camubox-load {
-        0%   { width: 0%; margin-left: 0; }
-        50%  { width: 60%; margin-left: 20%; }
-        100% { width: 0%; margin-left: 100%; }
+      @keyframes camubox-spin {
+        to { transform: rotate(360deg); }
       }
     `}</style>
   </div>
@@ -216,6 +220,7 @@ function App() {
 
     // 1. Initial Session Check
     const checkSession = async () => {
+      const preloadPromise = preloadRouteForPath(window.location.pathname);
       try {
         if (!supabase) return;
 
@@ -236,6 +241,7 @@ function App() {
         setUser(null);
         localStorage.removeItem('camubox_user');
       } finally {
+        await preloadPromise;
         setIsLoadingAuth(false);
       }
     };
