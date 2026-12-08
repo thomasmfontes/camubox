@@ -138,6 +138,23 @@ export default async function handler(req, res) {
 
       const chargeId = String(paymentData.id);
       let paymentConflict = null;
+
+      const insertNotificationOnce = async (payload) => {
+        const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: existingNotif } = await supabase
+          .from('t_notificacao')
+          .select('id_notificacao')
+          .eq('id_usuario', payload.id_usuario)
+          .eq('dc_titulo', payload.dc_titulo)
+          .eq('dc_mensagem', payload.dc_mensagem)
+          .gte('dt_criacao', fiveMinAgo)
+          .limit(1)
+          .maybeSingle();
+
+        if (!existingNotif) {
+          await supabase.from('t_notificacao').insert([payload]);
+        }
+      };
       
       let query = supabase
         .from('t_transacao')
@@ -179,24 +196,24 @@ export default async function handler(req, res) {
           paymentConflict = { reason: 'EXCHANGE_LOCKER_UNAVAILABLE', details: moveError.message };
           console.error(`🚨 Approved exchange payment requires reconciliation: ${correlationID}`, moveError.message);
 
-          await supabase.from('t_notificacao').insert([{
+          await insertNotificationOnce({
             id_usuario: oldRental.id_usuario,
             dc_titulo: 'Pagamento recebido — troca em análise',
             dc_mensagem: 'Recebemos o pagamento da troca, mas o novo armário não pôde ser liberado automaticamente. A equipe CAMUBOX fará a conferência.',
             tp_entidade: 'armario',
             id_entidade: newLockerId
-          }]);
+          });
         } else {
           const { data: lockerInfo } = await supabase.from('t_armario').select('cd_armario').eq('id_armario', newLockerId).maybeSingle();
           const lockerDisplay = (lockerInfo?.cd_armario || newLockerId).toString().padStart(3, '0');
 
-          await supabase.from('t_notificacao').insert([{
+          await insertNotificationOnce({
             id_usuario: oldRental.id_usuario,
             dc_titulo: 'Troca de Armário Confirmada! 🔄',
             dc_mensagem: `Sua troca para o armário #${lockerDisplay} foi processada com sucesso.`,
             tp_entidade: 'armario',
             id_entidade: newLockerId
-          }]);
+          });
 
           console.log(`✅ Exchange confirmed: ${correlationID}`);
         }
@@ -222,13 +239,13 @@ export default async function handler(req, res) {
           const { data: lockerInfo } = await supabase.from('t_armario').select('cd_armario').eq('id_armario', rental.id_armario).maybeSingle();
           const lockerDisplay = (lockerInfo?.cd_armario || rental.id_armario).toString().padStart(3, '0');
 
-          await supabase.from('t_notificacao').insert([{
+          await insertNotificationOnce({
             id_usuario: rental.id_usuario,
             dc_titulo: 'Upgrade Confirmado! ⭐',
             dc_mensagem: `Seu plano do armário #${lockerDisplay} foi alterado para ANUAL com sucesso.`,
             tp_entidade: 'armario',
             id_entidade: rental.id_armario
-          }]);
+          });
         }
       } else if (correlationID.startsWith('REN_')) {
         const parts = correlationID.split('_');
@@ -258,13 +275,13 @@ export default async function handler(req, res) {
           const { data: lockerInfo } = await supabase.from('t_armario').select('cd_armario').eq('id_armario', newRental.id_armario).maybeSingle();
           const lockerDisplay = (lockerInfo?.cd_armario || newRental.id_armario).toString().padStart(3, '0');
 
-          await supabase.from('t_notificacao').insert([{
+          await insertNotificationOnce({
             id_usuario: newRental.id_usuario,
             dc_titulo: 'Renovação Confirmada! 🔄',
             dc_mensagem: `Sua renovação do armário #${lockerDisplay} foi processada com sucesso.`,
             tp_entidade: 'armario',
             id_entidade: newRental.id_armario
-          }]);
+          });
 
           console.log(`✅ Renewal confirmed: ${correlationID}`);
         }
@@ -272,9 +289,11 @@ export default async function handler(req, res) {
         const rentalId = parseInt(String(correlationID).split('_')[0], 10);
         const { data: rental } = await supabase
           .from('t_locacao')
-          .select('id_usuario, id_armario')
+          .select('id_usuario, id_armario, id_status')
           .eq('id_locacao', rentalId)
           .single();
+
+        const alreadyActiveBeforeConfirm = rental?.id_status === 1;
 
         const { data: confirmation, error: confirmationError } = await supabase.rpc(
           'confirm_regular_rental_payment',
@@ -287,29 +306,29 @@ export default async function handler(req, res) {
           console.error(`🚨 Approved payment requires reconciliation: ${correlationID}`, paymentConflict);
 
           if (rental) {
-            await supabase.from('t_notificacao').insert([{
+            await insertNotificationOnce({
               id_usuario: rental.id_usuario,
               dc_titulo: 'Pagamento recebido — análise necessária',
               dc_mensagem: 'Recebemos seu pagamento, mas o armário não pôde ser liberado automaticamente. A equipe CAMUBOX fará a conferência e entrará em contato.',
               tp_entidade: 'armario',
               id_entidade: rental.id_armario
-            }]);
+            });
           }
-        } else if (rental) {
+        } else if (rental && !alreadyActiveBeforeConfirm) {
 
           const { data: lockerInfo } = await supabase.from('t_armario').select('cd_armario').eq('id_armario', rental.id_armario).maybeSingle();
           const lockerDisplay = (lockerInfo?.cd_armario || rental.id_armario).toString().padStart(3, '0');
 
-          await supabase.from('t_notificacao').insert([{
+          await insertNotificationOnce({
             id_usuario: rental.id_usuario,
             dc_titulo: 'Pagamento Confirmado! 📦',
             dc_mensagem: `Sua locação do armário #${lockerDisplay} está ativa. Aproveite!`,
             tp_entidade: 'armario',
             id_entidade: rental.id_armario
-          }]);
+          });
         }
 
-        if (!paymentConflict) {
+        if (!paymentConflict && !alreadyActiveBeforeConfirm) {
           // Increment coupon usage if a coupon was used in this rental
           try {
             const { data: rentalRecord } = await supabase
